@@ -1,45 +1,31 @@
-# CLAUDE.md
+# medival_times
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Jednoosobowa, przeglądarkowa gra strategiczna o rozbudowie zamku i podbijaniu mapy. Wszystko w niej jest **oryginalne**: nazwy, teksty, grafikę, mapę, jednostki i balans wymyślamy sami, a z innych strategii bierzemy tylko gatunek.
 
-## Czym jest projekt
-Jednoosobowa, przeglądarkowa gra strategiczna o rozbudowie zamku i podbijaniu mapy. Bez końca, bez innych graczy i bez płatności. Przed zmianą mechaniki przeczytaj:
-- `CONTEXT.md`: słownik pojęć. Używaj tych nazw w kodzie, interfejsie i rozmowie, a nowe pojęcia dopisuj.
-- `docs/zasady.md`: obowiązujące zasady ze statusem i powodem. Tu zapisuj każdą nową decyzję Karola i każde swoje założenie.
-- `docs/koncepcja.md`: kierunek całej gry.
+## Kiedy co czytać
+- `docs/zasady.md`: zasady gry ze statusem i powodem. Przeczytaj **przed każdą zmianą mechaniki lub balansu**. Nową decyzję Karola i każde swoje założenie zapisz tam w tej samej zmianie.
+- `CONTEXT.md`: słownik pojęć. Przeczytaj, zanim nazwiesz coś w kodzie, interfejsie albo rozmowie. Nowe pojęcie dopisz.
+- `docs/koncepcja.md`: kierunek całej gry (mapa, armia, zarządcy, światy). Przeczytaj przed zmianą kształtu stanu gry i przed nową mechaniką.
+- `docs/plan-mvp.md`: zakres i etapy MVP z kryteriami ukończenia. Przeczytaj, zanim zaczniesz kolejny etap.
 
-To **oryginalna gra**. Gatunek jest wspólny z istniejącymi strategiami, ale nazwy, teksty, grafika, mapa, jednostki i balans mają być własne.
-
-## Komendy
+## Sprawdzanie zmian
+Zmiana w kodzie jest gotowa, gdy przechodzą oba:
 ```bash
-npm install                      # zależności (Node 24, patrz .nvmrc)
-npm run dev                      # lokalny serwer
-npm run typecheck                # same typy
-npm run build                    # typy + build do dist/
-npm test                         # wszystkie testy, jednorazowo
-npx vitest run src/plik.test.ts  # jeden plik
-npx vitest run -t "nazwa testu"  # jeden test po nazwie
+npm run typecheck   # Vite nie sprawdza typów, a lintera nie ma
+npm test
 ```
-Lintera nie ma. Vite nie sprawdza typów, robi to `tsc`.
 
-## Zasady, które kształtują kod
-- **Czas offline to rdzeń gry.** Stan po tygodniu nieobecności musi być taki sam jak po tygodniu z otwartą grą. Logika zależy więc od przekazanego czasu, a nie od liczby odświeżeń ekranu.
-- **Logika oddzielona od wyglądu**, żeby dało się ją testować bez przeglądarki.
-- **Balans w configu**: tempo, koszty i produkcja nie są wpisane na sztywno w logikę.
-- **Granie raz w tygodniu musi wystarczać.** Magazyny i kolejka mieszczą co najmniej tydzień. Pod nieobecność gracza nie ma najazdów, a armia nie umiera.
-- **Zapis przeżywa rozwój gry i jest wspólny dla urządzeń.** Zmiana kształtu stanu wymaga obsługi starszych zapisów.
-- **Laptop, tablet i telefon** są równorzędne: interfejs działa na dotyk i na małym ekranie.
-
-## Dokąd to zmierza
-Nie buduj tych rzeczy na zapas, ale nie zamykaj im drogi:
-- **Wiele zamków**: główny jest nie do stracenia, a zdobyte prowadzi zarządca z możliwością ręcznych zmian. Nie zakładaj, że zamek jest jeden.
-- **Wiele światów** (średniowieczny, azjatycki, arabski, wikingowie), każdy z unikalnym zasobem. Magazyn jest wspólny dla zamków w jednym świecie, więc surowce należą do świata, nie do zamku. Lista surowców będzie rosła.
-- **Mapa** rosnąca pierścieniami, z posterunkami i obcymi zamkami przejmowanymi etapami.
-- **Armia**: walka rozstrzygana obliczeniem i pokazywana jako raport, ranni w szpitalu.
-- **Utrzymanie**: mieszkańcy i żołnierze zużywają zasoby, a braki zmniejszają ich liczbę. Mieszkańcy odrastają sami, żołnierze nie.
-
-Otwarte pytanie: czy braki mają ruszać armię pod nieobecność gracza. Kłóci się to z zasadą, że armia wtedy nie umiera, więc zapytaj Karola, zanim to zaimplementujesz.
+## Zasady kodu
+- **Determinizm czasu**: stan zależy tylko od przekazanego czasu. Tydzień nieobecności daje dokładnie ten sam stan co tydzień z otwartą grą, niezależnie od liczby odświeżeń.
+- **Czysta logika**: `src/game/` działa i testuje się bez przeglądarki.
+- **Balans w configu**: każda liczba balansu mieszka w `src/game/config.ts`.
+- **Trwały zapis**: gracz używa jednego zapisu na wielu urządzeniach i przez wiele wersji gry. Zmiana kształtu stanu obejmuje wczytanie starszych zapisów.
+- **Trzy ekrany**: laptop, tablet i telefon są równorzędne, więc interfejs działa na dotyk i na małym ekranie.
+- **Otwarta droga**: buduj tylko bieżący zakres, ale tak, żeby zmieściło się w nim wiele zamków, wiele światów i dłuższa lista surowców. Surowce należą do świata, wspólnie dla jego zamków.
 
 ## Konwencje repo
-- Interfejs gry i dokumentacja po polsku.
-- Pliki grilling i handoff trafiają do osobnych commitów „ai notes” na bieżącym feature branchu, nie na osobny branch.
+- Interfejs gry i dokumentacja są po polsku.
+- Pliki grilling i handoff commituj osobno jako „ai notes”, na bieżącym feature branchu.
+- Pliki dla agentów (`CLAUDE.md`, `CONTEXT.md`, `docs/zasady.md` i podobne) pisz i zmieniaj ze skillem `writing-for-agents`.
+- Gdy dochodzi duża mechanika (np. armia, mapa) albo `docs/zasady.md` przekracza ok. 150 linii, podziel go na `docs/zasady/<mechanika>.md` ze spisem w `docs/zasady/README.md` i popraw wszystkie odnośniki.
+- Decyzje techniczne trudne do odwrócenia zapisuj w `docs/adr/`, a decyzje o rozgrywce w zasadach.
