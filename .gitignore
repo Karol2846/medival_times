@@ -1,0 +1,19 @@
+# Zależności i wyniki budowania
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Logi
+*.log
+
+# Lokalne ustawienia i sekrety
+.env
+.env.*
+!.env.example
+*.local
+
+# Edytory i system
+.idea/
+.vscode/
+.DS_Store
