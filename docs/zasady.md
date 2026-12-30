@@ -1,24 +1,25 @@
 # Zasady gry
 
-Obowiązujące zasady i powody, dla których takie są. Pojęcia wyjaśnia [CONTEXT.md](../CONTEXT.md), a kierunek całej gry opisuje [koncepcja.md](koncepcja.md).
+Jedyne źródło obowiązujących zasad i ich powodów. Pojęcia: [CONTEXT.md](../CONTEXT.md).
 
-- **Status**: ✅ potwierdzone przez Karola, 🟡 założenie agenta (można je zakwestionować), ❓ otwarte pytanie.
-- Liczby są w `src/game/config.ts`. Jeśli różnią się od tych tutaj, jedno z nich trzeba poprawić.
-- Zmiana zasady: popraw ją tutaj i dopisz powód. Status ✅ nadaje i zmienia tylko Karol.
+- ✅ **potwierdzone przez Karola**: tylko Karol nadaje i zmienia ten status, więc zmianę takiej zasady najpierw z nim ustal.
+- 🟡 **założenie agenta**: obowiązuje, ale można je zakwestionować. Tak oznaczaj własne założenia.
+- ❓ **otwarte pytanie**: zapytaj Karola, zanim zaczniesz to implementować.
+
+Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `src/game/config.ts`. Tutaj są te, które są częścią zasady, więc obie wersje mają być zgodne.
 
 ## Budynki
-- ✅ Na początku dostępne są tylko **budynki podstawowe**. Zaawansowane pojawiają się z czasem.
-  - 🟡 Podstawowe to wszystkie siedem z MVP. Zaawansowane będzie odblokowywał poziom Zamku.
+- ✅ Na początku dostępne są tylko **budynki podstawowe**, zaawansowane pojawiają się z czasem.
+  - 🟡 Podstawowe to wszystkie siedem z MVP. Zaawansowane odblokuje poziom Zamku.
 - ✅ Może stać kilka takich samych budynków, poza Zamkiem i murami.
-- ✅ Budynek nie może mieć wyższego poziomu niż Zamek. Najwyższy poziom to 30, a murów 17.
+- ✅ Poziom budynku nie przekracza poziomu Zamku. Najwyższy poziom to 30, a murów 17.
 - 🟡 Ulepszany budynek działa w tym czasie na starym poziomie.
 - 🟡 Budynków nie da się burzyć.
 
 ## Parcele
 - ✅ Budynki stoją na wyznaczonych miejscach, a nie na dowolnej siatce.
   - Powód: prościej, ładniej i wygodniej na telefonie.
-- ✅ Mury odblokowują nowe parcele.
-- ✅ Liczba parcel jest ograniczona: 8 na start, +1 za poziom murów, najwyżej 24.
+- ✅ Mury odblokowują nowe parcele: 8 na start, +1 za poziom murów, najwyżej 24.
   - Powód: trzeba wybierać, co postawić, mury mają sens, a zamek mieści się na ekranie telefonu.
   - Karol może zmienić te liczby w configu.
 
@@ -52,6 +53,6 @@ Obowiązujące zasady i powody, dla których takie są. Pojęcia wyjaśnia [CONT
 - ✅ Tydzień nieobecności daje taki sam wynik jak tydzień z otwartą grą.
 - ✅ Pod nieobecność nie ma najazdów, a armia nie umiera.
 - 🟡 Gdy zegar urządzenia pokazuje wcześniejszą godzinę niż przy ostatnim zapisie, nic nie przepada:
-  - do doby różnicy gra stoi, aż zegar nadrobi. Przykład: telefon spóźnia się o 5 minut względem laptopa, więc po przesiadce gra rusza po 5 minutach,
+  - do doby różnicy gra stoi, aż zegar nadrobi. Powód: przesiadka między laptopem i telefonem nie dolicza czasu dwa razy,
   - powyżej doby gra uznaje, że zegar był źle ustawiony, i od razu liczy dalej.
-- ❓ Czy głód i brak złota mają ruszać armię pod nieobecność? Do ustalenia razem z armią.
+- ❓ Czy głód i brak złota mają ruszać armię pod nieobecność? Kłóci się to z zasadą, że armia wtedy nie umiera. Do ustalenia razem z armią.

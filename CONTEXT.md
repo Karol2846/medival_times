@@ -1,6 +1,6 @@
 # medival_times
 
-Słownik pojęć gry: jednoosobowej strategii o rozbudowie zamku i podbijaniu mapy. Tu jest tylko znaczenie słów, a zasady są w [docs/zasady.md](docs/zasady.md). W nawiasie nazwa używana w kodzie.
+Słownik pojęć gry. W nawiasie nazwa używana w kodzie, a przy „Unikaj” słowa, które zastępuje hasło. Tu trafia tylko znaczenie słów, zasady i liczby zapisuj w [docs/zasady.md](docs/zasady.md).
 
 ## Osada i budynki
 
