@@ -1,0 +1,58 @@
+/* Szerokość z wysokości, a nie object-fit: przyciski HTML muszą trafiać dokładnie w scenę. */
+.castle { width: 100%; }
+.castle-stage {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, calc(var(--castle-max-height, 9999px) * 1000 / 1100));
+  aspect-ratio: 1000 / 1100;
+  margin: 0 auto;
+  container-type: inline-size;
+}
+.castle-scene { display: block; width: 100%; height: 100%; }
+.castle-ring { display: none; fill: rgb(255 226 120 / 55%); stroke: #fff6cf; stroke-width: 6; }
+.is-selected > .castle-ring { display: block; }
+
+.castle-spot {
+  position: absolute;
+  display: block;
+  width: 13%;
+  height: 13.6%;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  transform: translate(-50%, -77%);
+  scroll-margin: 110px 0 60vh;
+}
+.castle-spot.is-keep { width: 28%; height: 32%; transform: translate(-50%, -84%); }
+.castle-spot.is-walls { width: 16%; height: 12%; transform: translate(-50%, -60%); }
+
+.castle-plate {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  min-width: 20px;
+  padding: 1px 5px 2px;
+  border-radius: 8px;
+  background: rgb(59 42 32 / 88%);
+  color: var(--accent-ink);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+.castle-plate-label { display: flex; justify-content: center; gap: 4px; }
+.castle-queued { color: #ffd977; }
+.castle-plate-bar { display: block; height: 3px; margin-top: 1px; border-radius: 2px; background: rgb(255 255 255 / 30%); overflow: hidden; }
+.castle-plate-bar > span { display: block; height: 100%; background: #ffd977; }
+.castle-spot.is-selected .castle-plate { background: var(--accent); box-shadow: 0 0 0 2px #fff6cf; }
+@container (min-width: 600px) {
+  .castle-plate { padding: 2px 8px 3px; font-size: 14px; line-height: 17px; }
+}
+@media (min-width: 900px) {
+  .castle-spot { scroll-margin: 110px 0 20px; }
+}

@@ -1,0 +1,41 @@
+.hud {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px 4px;
+  padding: 6px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+.hud-cell { min-width: 0; padding: 0 1px; }
+.hud-amount {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.hud-track { height: 5px; border-radius: 3px; background: var(--paper-deep); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.hud-fill { height: 100%; background: var(--res); }
+.hud-rate { font-size: 12px; line-height: 17px; color: var(--ink-soft); white-space: nowrap; }
+.hud-cell.is-full .hud-rate { color: var(--warn); font-weight: 700; }
+.hud-cell.is-full .hud-track { box-shadow: 0 0 0 1.5px var(--warn); }
+.hud-cell.is-falling .hud-rate { color: var(--bad); font-weight: 700; }
+.hud-people {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  padding: 0 3px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.hud-people-count { display: flex; align-items: center; gap: 4px; }
+.hud-capacity { color: var(--ink-soft); }
+@media (min-width: 700px) {
+  .hud { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; gap: 4px 20px; padding: 8px 16px; }
+  .hud-amount { font-size: 17px; line-height: 24px; }
+  .hud-rate { font-size: 13px; }
+  .hud-people { grid-column: auto; flex-direction: column; justify-content: center; gap: 4px; font-size: 14px; }
+}

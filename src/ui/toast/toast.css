@@ -1,0 +1,31 @@
+/* --toast-bottom: układ strony może podnieść komunikaty ponad swój dolny pasek. */
+.toasts {
+  position: fixed;
+  z-index: 50;
+  inset: auto 0 calc(var(--toast-bottom, 12px) + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.toast {
+  max-width: min(460px, 100%);
+  margin: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--accent-ink);
+  box-shadow: var(--shadow);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  animation: toast-in 0.2s ease-out;
+}
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Na telefonie dół zajmuje arkusz budynku z przyciskami, więc komunikat pojawia się pod paskiem surowców. */
+@media (max-width: 899.98px) {
+  .toasts { inset: calc(84px + env(safe-area-inset-top, 0px)) 0 auto; }
+}

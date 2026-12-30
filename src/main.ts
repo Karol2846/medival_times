@@ -1,5 +1,5 @@
-const app = document.querySelector<HTMLDivElement>("#app");
+import { startBrowserGame } from "./app/browser";
+import { mountApp } from "./ui/app";
 
-if (app) {
-  app.textContent = "medival_times";
-}
+const root = document.querySelector<HTMLDivElement>("#app");
+if (root) mountApp(root, startBrowserGame());
