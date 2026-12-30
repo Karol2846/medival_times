@@ -110,3 +110,6 @@ export function raiseBuilding(castle: Castle, { place, type }: BuildTarget): voi
   if (existing) existing.level += 1;
   else castle.buildings.push({ place, type, level: 1 });
 }
+
+export const findCastle = (state: GameState, castleId: number): Castle | undefined =>
+  state.castles.find((c) => c.id === castleId);

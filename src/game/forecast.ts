@@ -3,13 +3,16 @@ import { advance } from "./engine";
 import type { GameState } from "./types";
 import { DAY } from "./units";
 
+/** Jak daleko patrzy prognoza żywności. */
+export const FORECAST_HORIZON = 14 * DAY;
+
 /**
  * Za ile ms zacznie się głód, jeśli gracz nic nie zmieni; 0, gdy już trwa, null, gdy nie grozi.
  * Rozgrywa przyszłość silnikiem, więc uwzględnia kolejkę, nowe domy i farmy.
  */
 export function timeToHunger(
   state: GameState,
-  horizon: number = 14 * DAY,
+  horizon: number = FORECAST_HORIZON,
   config: GameConfig = defaultConfig,
 ): number | null {
   if (state.hungry) return 0;
