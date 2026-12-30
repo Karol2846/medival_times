@@ -3,7 +3,10 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Czym jest projekt
-Jednoosobowa, przeglądarkowa gra strategiczna o rozbudowie zamku i podbijaniu mapy. Bez końca, bez innych graczy i bez płatności. Źródłem prawdy o zasadach gry jest `docs/koncepcja.md`: przeczytaj go przed zmianą mechaniki, a nowe decyzje Karola dopisuj tam.
+Jednoosobowa, przeglądarkowa gra strategiczna o rozbudowie zamku i podbijaniu mapy. Bez końca, bez innych graczy i bez płatności. Przed zmianą mechaniki przeczytaj:
+- `CONTEXT.md`: słownik pojęć. Używaj tych nazw w kodzie, interfejsie i rozmowie, a nowe pojęcia dopisuj.
+- `docs/zasady.md`: obowiązujące zasady ze statusem i powodem. Tu zapisuj każdą nową decyzję Karola i każde swoje założenie.
+- `docs/koncepcja.md`: kierunek całej gry.
 
 To **oryginalna gra**. Gatunek jest wspólny z istniejącymi strategiami, ale nazwy, teksty, grafika, mapa, jednostki i balans mają być własne.
 

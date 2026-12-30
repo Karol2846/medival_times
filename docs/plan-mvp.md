@@ -1,7 +1,7 @@
 # Plan MVP
 
-Status: zakres zatwierdzony, implementacja jeszcze nie ruszyła.
-Pełny opis gry: `koncepcja.md`
+Status: etap 1 (config i silnik) zrobiony, dalej etap 2.
+Pełny opis gry: `koncepcja.md`, szczegółowe zasady: `zasady.md`, pojęcia: `../CONTEXT.md`
 
 ## Co wchodzi?
 - **Miasto**: Zamek, mury, chaty drwala, kamieniarze, farmy, domy i magazyny.
