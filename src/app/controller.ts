@@ -1,0 +1,259 @@
+import { cancel, enqueue, reorderQueue, type ActionResult } from "../game/actions";
+import { catchUp, type Session } from "../game/clock";
+import type { GameConfig } from "../game/config";
+import { createGame } from "../game/engine";
+import { timeToHunger } from "../game/forecast";
+import { createReport, type Report } from "../game/report";
+import type { GameEvent, GameState, QueueItem } from "../game/types";
+import { MINUTE } from "../game/units";
+import { mergeReports } from "./mergeReports";
+import { planBuilds } from "./plan";
+import { encodeSave, loadSave, type Loaded, type SaveStore } from "./save";
+import type { ActionFeedback, GameController, GameProblem, GameView, PlannedBuild } from "./types";
+
+export const TICK_INTERVAL = 1000;
+export const SAVE_INTERVAL = 30_000;
+/** Prognozy są w czasie gry, więc się nie starzeją. Odświeżamy je, bo przesuwa się ich horyzont. */
+const FORECAST_INTERVAL = MINUTE;
+
+/** To, czego gra potrzebuje od przeglądarki. */
+export interface Host {
+  /** Zegar urządzenia, ms od 1970. */
+  now(): number;
+  isVisible(): boolean;
+  every(ms: number, run: () => void): void;
+  onVisibilityChange(run: () => void): void;
+  /** Strona jest zamykana albo porzucana. */
+  onLeave(run: () => void): void;
+}
+
+export interface ControllerDeps {
+  config: GameConfig;
+  store: SaveStore;
+  host: Host;
+}
+
+export function createController({ config, store, host }: ControllerDeps): GameController {
+  let session: Session = { wallTime: Math.floor(host.now()), state: createGame(config) };
+  let startedAt = session.wallTime;
+  /** Rewizja ostatnio wczytana albo zapisana. 0: gra jeszcze nie zna żadnego zapisu, więc ustąpi każdemu. */
+  let revision = 0;
+  /** Jest zmiana, której nie da się odtworzyć z upływu czasu, a której nie ma w magazynie. */
+  let dirty = true;
+  let lastSave = session.wallTime;
+
+  /** Raport od początku pierwszej nieobecności do teraz, dopóki gracz go nie zamknie. */
+  let running: Report | null = null;
+  /** To, co widzi gracz: `running` z końca ostatniej nieobecności, żeby liczby nie skakały co sekundę. */
+  let shown: Report | null = null;
+
+  let startedOver = false;
+  let backedUp: string | null = null;
+  let newerVersion = false;
+  let unavailable = false;
+
+  let hungerAt: number | null = null;
+  let plan: ReadonlyMap<number, PlannedBuild> = new Map();
+  let forecastAt: number | null = null;
+
+  const listeners = new Set<(view: GameView) => void>();
+  let view: GameView;
+
+  function look(): Loaded {
+    const found: Loaded = newerVersion ? { kind: "newerVersion" } : loadSave(store);
+    if (found.kind === "newerVersion") newerVersion = true;
+    if (found.kind === "unavailable") unavailable = true;
+    return found;
+  }
+
+  /** Przejmuje zapis z magazynu, jeśli jest nowszy niż ta gra. */
+  function adoptNewer(found: Loaded = look()): boolean {
+    if (found.kind !== "ok") return false;
+    const { save } = found;
+    // Przy tej samej rewizji stany różni tylko upływ czasu. Późniejszy mówi, że gracz był w drugiej karcie.
+    const sameGame = save.startedAt === startedAt;
+    const sameButLater = sameGame && save.revision === revision && !dirty && save.session.state.time > session.state.time;
+    // Karta ze starszą grą ma zwykle wyższą rewizję, a i tak musi ustąpić nowszej grze.
+    const isNewer = sameGame ? save.revision > revision : revision === 0 || save.startedAt > startedAt;
+    if (!isNewer && !sameButLater) return false;
+    startedAt = save.startedAt;
+    shown = sameButLater ? (shown ?? save.report) : save.report;
+    running = save.report;
+    session = save.session;
+    revision = save.revision;
+    dirty = false;
+    lastSave = host.now();
+    forecastAt = null;
+    return true;
+  }
+
+  function save(): void {
+    lastSave = host.now();
+    const found = look();
+    if (adoptNewer(found)) {
+      advanceClock();
+      return;
+    }
+    if (found.kind === "newerVersion" || found.kind === "unavailable") return;
+    // Sam upływ czasu nie podnosi rewizji, więc bezczynne karty się nie przebijają.
+    const next = dirty ? revision + 1 : revision;
+    try {
+      if (found.kind === "corrupted" && found.text !== backedUp) {
+        store.backup(found.text);
+        backedUp = found.text;
+      }
+      store.write(encodeSave({ startedAt, revision: next, session, report: running }));
+      revision = next;
+      dirty = false;
+      unavailable = false;
+    } catch {
+      unavailable = true;
+    }
+  }
+
+  /** Dolicza czas. Zwraca true, gdy minęła nieobecność, z której należy się raport. */
+  function advanceClock(): boolean {
+    const before = session.state;
+    const { session: next, events } = catchUp(session, host.now(), config);
+    session = next;
+    if (events.some(changesCourse)) forecastAt = null;
+
+    const wasAway = next.state.time - before.time >= config.reportAfter;
+    if (running || wasAway) {
+      const report = createReport(before, { state: next.state, events }, config);
+      running = running ? mergeReports(running, report) : report;
+    }
+    if (wasAway) {
+      shown = running;
+      dirty = true;
+    }
+    return wasAway;
+  }
+
+  function problem(): GameProblem | null {
+    if (newerVersion) return "newerVersion";
+    if (unavailable) return "unavailable";
+    // Drobne korekty zegara zdarzają się same i nikt ich nie zauważy.
+    if (session.wallTime - host.now() > MINUTE) return "clockBehind";
+    return startedOver ? "corrupted" : null;
+  }
+
+  function publish(): void {
+    const { state } = session;
+    const castleId = state.castles[0]!.id;
+    if (forecastAt === null || state.time - forecastAt >= FORECAST_INTERVAL) {
+      const wait = timeToHunger(state, undefined, config);
+      hungerAt = wait === null ? null : state.time + wait;
+      plan = planBuilds(state, castleId, config);
+      forecastAt = state.time;
+    }
+    view = {
+      config,
+      state,
+      castleId,
+      hungerAt: state.hungry ? state.time : hungerAt,
+      plan,
+      report: shown,
+      problem: problem(),
+    };
+    for (const listener of [...listeners]) listener(view);
+  }
+
+  function tick(): void {
+    // W ukrytej karcie czas stoi, a po powrocie dolicza się jednym skokiem, z którego powstaje raport.
+    if (!host.isVisible()) return;
+    const now = host.now();
+    if (now - session.wallTime >= config.reportAfter) adoptNewer();
+    const wasAway = advanceClock();
+    // Wartość bezwzględna: cofnięty zegar urządzenia nie może wstrzymać zapisu.
+    if (wasAway || Math.abs(now - lastSave) >= SAVE_INTERVAL) save();
+    publish();
+  }
+
+  function act(perform: (state: GameState, castleId: number) => ActionFeedback & { state?: GameState }): ActionFeedback {
+    adoptNewer();
+    advanceClock();
+    const { state, ...feedback } = perform(session.state, session.state.castles[0]!.id);
+    if (state) {
+      // Zdarzenia akcji celowo przepadają: raport opisuje tylko upływ czasu.
+      session = { ...session, state };
+      dirty = true;
+      forecastAt = null;
+    }
+    if (dirty) save();
+    publish();
+    return feedback;
+  }
+
+  const single = (result: ActionResult): ActionFeedback & { state?: GameState } =>
+    result.ok ? { ok: true, added: 0, dropped: result.dropped, state: result.state } : result;
+
+  startedOver = look().kind === "corrupted";
+  adoptNewer();
+  advanceClock();
+  save();
+  publish();
+
+  host.every(TICK_INTERVAL, tick);
+  host.onVisibilityChange(() => {
+    if (host.isVisible()) {
+      adoptNewer();
+      if (advanceClock()) save();
+    } else {
+      advanceClock();
+      save();
+    }
+    publish();
+  });
+  host.onLeave(() => {
+    if (host.isVisible()) advanceClock();
+    save();
+  });
+  store.onChange(() => {
+    // Ukryta karta i tak zajrzy do magazynu po powrocie.
+    if (!host.isVisible()) return;
+    adoptNewer();
+    if (advanceClock()) save();
+    publish();
+  });
+
+  return {
+    get view() {
+      return view;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    enqueue: (place, type, count) =>
+      act((state, castleId) => {
+        const dropped: QueueItem[] = [];
+        let added = 0;
+        do {
+          const result = enqueue(state, castleId, place, type, config);
+          if (!result.ok) {
+            if (added === 0) return result;
+            break;
+          }
+          state = result.state;
+          dropped.push(...result.dropped);
+          added += 1;
+        } while (added < count);
+        return { ok: true, added, dropped, state };
+      }),
+    reorderQueue: (itemIds) => act((state, castleId) => single(reorderQueue(state, castleId, itemIds, config))),
+    cancel: (itemId) => act((state, castleId) => single(cancel(state, castleId, itemId, config))),
+    dismissReport() {
+      if (!shown) return;
+      adoptNewer();
+      if (shown) {
+        shown = running = null;
+        dirty = true;
+        save();
+      }
+      publish();
+    },
+  };
+}
+
+const changesCourse = (event: GameEvent): boolean => event.kind !== "storageFull";
