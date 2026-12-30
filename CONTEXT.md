@@ -1,0 +1,88 @@
+# medival_times
+
+Słownik pojęć gry: jednoosobowej strategii o rozbudowie zamku i podbijaniu mapy. Tu jest tylko znaczenie słów, a zasady są w [docs/zasady.md](docs/zasady.md). W nawiasie nazwa używana w kodzie.
+
+## Osada i budynki
+
+**zamek** (`Castle`):
+Cała osada: budynki, mieszkańcy i kolejka. Gracz może mieć kilka zamków.
+_Unikaj_: miasto, baza
+
+**Zamek** (`keep`):
+Główny budynek w osadzie. Pisany wielką literą; gdy zdanie może być niejasne, pisz „budynek Zamek”.
+_Unikaj_: ratusz, twierdza
+
+**Mury** (`walls`):
+Jeden budynek z poziomami, otaczający zamek.
+
+**Chata drwala** (`woodcutter`), **kamieniarz** (`quarry`), **farma** (`farm`):
+Budynki produkujące kolejno drewno, kamień i żywność.
+
+**Dom** (`house`):
+Budynek, w którym mieszkają mieszkańcy.
+
+**Magazyn** (`storehouse`):
+Budynek zwiększający pojemność.
+
+**Budynek podstawowy**:
+Jeden z siedmiu powyższych: Zamek, mury, chata drwala, kamieniarz, farma, dom, magazyn.
+
+**Budynek zaawansowany**:
+Budynek, który pojawia się dopiero w trakcie gry, np. tartak albo targ.
+
+**Parcela** (`plot`):
+Wyznaczone miejsce na jeden budynek. Zamek i mury mają własne stałe miejsca i nie zajmują parcel.
+_Unikaj_: slot, pole, działka
+
+**Poziom** (`level`):
+Stopień rozbudowy pojedynczego budynku.
+
+## Surowce
+
+**Surowiec** (`Resource`):
+Drewno, kamień, żywność albo złoto. Należy do świata, nie do zamku.
+_Unikaj_: zasób (to słowo zostaje dla unikalnego zasobu świata)
+
+**Pojemność** (`storageCapacity`):
+Ile sztuk każdego surowca mieści się w świecie. Każdy surowiec ma osobno tyle samo miejsca.
+
+## Budowanie
+
+**Kolejka** (`queue`):
+Lista zaplanowanych budów, które jeszcze nie ruszyły.
+
+**Budowa** (`Construction`):
+Trwające stawianie albo ulepszanie budynku, już opłacone.
+
+**Równoległe budowy** (`parallelBuilds`):
+Liczba budów, które mogą trwać jednocześnie w jednym zamku.
+_Unikaj_: budowniczowie
+
+## Ludność
+
+**Mieszkańcy** (`population`):
+Ludzie w domach, którzy jedzą żywność i płacą podatki. Żołnierze to nie mieszkańcy.
+
+**Limit mieszkańców** (`populationLimit`):
+Liczba miejsc we wszystkich domach zamku.
+
+**Głód** (`hungry`):
+Stan, w którym zapas żywności wynosi zero, a farmy nie nadążają z jedzeniem dla mieszkańców.
+
+**Prognoza żywności** (`timeToHunger`):
+Czas do najbliższego głodu, jeśli gracz niczego nie zmieni.
+
+## Czas
+
+**Nieobecność**:
+Czas, w którym gra jest zamknięta.
+_Unikaj_: offline (w tekstach dla gracza)
+
+**Czas gry** (`GameState.time`):
+Czas, który upłynął w świecie gry od jej początku. Nigdy się nie cofa.
+
+**Zegar urządzenia** (`wallTime`):
+Data i godzina na laptopie albo telefonie. Może się mylić i różnić między urządzeniami.
+
+**Raport** (`Report`):
+Podsumowanie tego, co wydarzyło się podczas nieobecności.
