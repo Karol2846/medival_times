@@ -43,6 +43,8 @@ export interface GameConfig {
     /** Zapas żywności (w godzinach jedzenia), przy którym ludzie przybywają mimo zbyt małych farm. */
     reserveHours: number;
   };
+  /** Od tak długiej nieobecności (ms) gracz dostaje raport. */
+  reportAfter: number;
   start: {
     /** W sztukach. */
     resources: Amounts;
@@ -106,6 +108,7 @@ export const defaultConfig: GameConfig = {
     minShare: 0.5,
     reserveHours: 24,
   },
+  reportAfter: 5 * MINUTE,
   start: {
     resources: { wood: 1200, stone: 1200, food: 500, gold: 350 },
     population: 10,

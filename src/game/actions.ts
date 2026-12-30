@@ -1,6 +1,6 @@
 import { defaultConfig, type GameConfig } from "./config";
 import { settle } from "./engine";
-import { buildProblem, raiseBuilding, type BuildProblem } from "./rules";
+import { buildProblem, findCastle, raiseBuilding, type BuildProblem } from "./rules";
 import {
   RESOURCES,
   type BuildingType,
@@ -37,25 +37,27 @@ export function enqueue(
   });
 }
 
-/** Przestawia pozycję kolejki na miejsce `toIndex`. Odmawia, gdy kolejka by się zablokowała. */
-export function moveInQueue(
+/** Ustawia całą kolejkę w podanej kolejności, naraz. Odmawia, gdy kolejka by się zablokowała. */
+export function reorderQueue(
   state: GameState,
   castleId: number,
-  itemId: number,
-  toIndex: number,
+  itemIds: readonly number[],
   config: GameConfig = defaultConfig,
 ): ActionResult {
   return act(state, castleId, config, (castle) => {
-    const item = castle.queue.find((q) => q.id === itemId);
-    if (!item) return "unknownItem";
-    const queue = castle.queue.filter((q) => q !== item);
-    queue.splice(Math.max(0, Math.min(queue.length, Math.trunc(toIndex))), 0, item);
-    const { problem } = keepFeasible(config, castle, queue);
+    const byId = new Map(castle.queue.map((q) => [q.id, q]));
+    const queue = [...new Set(itemIds)].flatMap((id) => byId.get(id) ?? []);
+    if (queue.length !== castle.queue.length || itemIds.length !== queue.length) return "unknownItem";
+    const problem = queueProblem(config, castle, queue);
     if (problem) return problem;
     castle.queue = queue;
     return [];
   });
 }
+
+/** Powód, dla którego kolejka w tej kolejności kiedyś by stanęła na zawsze. */
+export const queueProblem = (config: GameConfig, castle: Castle, queue: QueueItem[]): BuildProblem | null =>
+  keepFeasible(config, castle, queue).problem;
 
 /** Usuwa pozycję z kolejki albo przerywa trwającą budowę i zwraca 100% kosztu. */
 export function cancel(
@@ -87,7 +89,7 @@ function act(
   change: (castle: Castle, next: GameState) => QueueItem[] | ActionError,
 ): ActionResult {
   const next = structuredClone(state);
-  const castle = next.castles.find((c) => c.id === castleId);
+  const castle = findCastle(next, castleId);
   if (!castle) return { ok: false, error: "unknownCastle" };
   const result = change(castle, next);
   if (typeof result === "string") return { ok: false, error: result };

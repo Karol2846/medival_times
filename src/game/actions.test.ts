@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { cancel, enqueue, moveInQueue, type ActionResult } from "./actions";
+import { cancel, enqueue, reorderQueue, type ActionResult } from "./actions";
 import type { GameConfig } from "./config";
 import { advance, createGame } from "./engine";
 import { levelAt, parallelBuilds, plotCount, storageCapacity } from "./rules";
-import { castleOf, deepFreeze, pick, prng, randomTarget, setLevel, testConfig, unwrap } from "./testing";
+import { castleOf, deepFreeze, moveInQueue, pick, prng, randomTarget, setLevel, testConfig, unwrap } from "./testing";
 import type { BuildingType, GameState, Place } from "./types";
 import { DAY, HOUR, toUnits } from "./units";
 
@@ -133,6 +133,12 @@ describe("przestawianie", () => {
     expect(errorOf(moveInQueue(state, 1, farm, 0, config))).toBe("keepTooLow");
     expect(errorOf(moveInQueue(state, 1, keep, 2, config))).toBe("keepTooLow");
     expect(errorOf(moveInQueue(state, 1, farm, -5, config))).toBe("keepTooLow");
+  });
+
+  test("odmawia listy, która nie zawiera dokładnie całej kolejki", () => {
+    for (const ids of [[keep, farm], [keep, farm, farm], [keep, farm, house, house], [keep, farm, 99]]) {
+      expect(errorOf(reorderQueue(state, 1, ids, config))).toBe("unknownItem");
+    }
   });
 
   test("przestawiona na początek tania pozycja rusza od razu", () => {

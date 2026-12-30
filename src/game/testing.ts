@@ -1,8 +1,8 @@
-import { enqueue, type ActionResult } from "./actions";
+import { enqueue, reorderQueue, type ActionResult } from "./actions";
 import type { BuildingConfig, Curve, GameConfig } from "./config";
 import { advance, createGame } from "./engine";
 import { BUILDING_TYPES, type BuildTarget, type Castle, type GameEvent, type GameState, type Outcome, type Place } from "./types";
-import { HOUR } from "./units";
+import { HOUR, MINUTE } from "./units";
 
 export const linear = (base: number): Curve => ({ base, exponent: 1 });
 
@@ -42,6 +42,7 @@ export function testConfig(change: (config: GameConfig) => void = () => {}): Gam
       minShare: 0.2,
       reserveHours: 10,
     },
+    reportAfter: 5 * MINUTE,
     start: {
       resources: { wood: 100, stone: 100, food: 100, gold: 100 },
       population: 10,
@@ -120,4 +121,11 @@ export function deepFreeze<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
+}
+
+/** Przestawia jedną pozycję na miejsce `toIndex`, przycięte do długości kolejki. */
+export function moveInQueue(state: GameState, castleId: number, itemId: number, toIndex: number, config: GameConfig): ActionResult {
+  const ids = state.castles.find((c) => c.id === castleId)!.queue.map((q) => q.id).filter((id) => id !== itemId);
+  ids.splice(Math.max(0, Math.min(ids.length, toIndex)), 0, itemId);
+  return reorderQueue(state, castleId, ids, config);
 }
