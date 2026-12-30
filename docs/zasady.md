@@ -34,6 +34,7 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 - ✅ Przerwana budowa zwraca 100% surowców, nawet ponad pojemność.
 - ✅ Usunięcie pozycji usuwa też te, które bez niej są niemożliwe.
 - ✅ Przestawienie, które zablokowałoby kolejkę, jest odrzucane.
+  - 🟡 Gdy cała grupa poziomów nie może stanąć w wybranym miejscu, każdy poziom idzie tak daleko, jak się da, także między poziomy innego budynku. Powód: „farma na początek” ma działać, nawet gdy farma czeka na Zamek.
 
 ## Mieszkańcy i żywność
 - ✅ Mieszkańcy jedzą żywność i płacą podatki w złocie.
@@ -41,6 +42,7 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 - ✅ Gdy jest żywność, **co minutę** przybywa 1% limitu mieszkańców.
   - 🟡 Warunek: farmy wykarmią nowych albo zapas starczy na 24 godziny.
 - ✅ Prognoza żywności uwzględnia kolejkę, więc widzi też głód po nowych domach.
+  - 🟡 Patrzy 14 dni naprzód. Ostrzega wyraźniej, gdy głód nadejdzie w ciągu 7 dni, a najmocniej w ciągu doby. Powód: gracz wraca zwykle raz w tygodniu.
 
 ## Magazyny i tempo
 - ✅ Magazyny i kolejka mieszczą co najmniej tydzień.
@@ -55,4 +57,9 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 - 🟡 Gdy zegar urządzenia pokazuje wcześniejszą godzinę niż przy ostatnim zapisie, nic nie przepada:
   - do doby różnicy gra stoi, aż zegar nadrobi. Powód: przesiadka między laptopem i telefonem nie dolicza czasu dwa razy,
   - powyżej doby gra uznaje, że zegar był źle ustawiony, i od razu liczy dalej.
+  - gdy gra stoi z tego powodu, mówi o tym graczowi.
+- 🟡 Raport pojawia się po nieobecności trwającej co najmniej 5 minut. Niezamknięty raport czeka i obejmuje też kolejne nieobecności.
+  - Powód: krótkie przełączenie karty nie powinno przerywać gry, a nic z dłuższej przerwy nie może umknąć.
+- 🟡 Gdy gra jest otwarta w dwóch miejscach, obowiązuje ostatnia akcja gracza, a druga karta przejmuje jej stan.
+- 🟡 Uszkodzony zapis jest odkładany jako kopia i rusza nowa gra. Zapisu z nowszej wersji gry starsza wersja nie nadpisuje.
 - ❓ Czy głód i brak złota mają ruszać armię pod nieobecność? Kłóci się to z zasadą, że armia wtedy nie umiera. Do ustalenia razem z armią.

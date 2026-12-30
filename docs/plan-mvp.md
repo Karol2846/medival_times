@@ -1,6 +1,6 @@
 # Plan MVP
 
-Status: etap 1 (config i silnik) zrobiony, dalej etap 2.
+Status: etapy 1 (config i silnik) i 2 (ekran miasta) zrobione, dalej etap 3.
 Pełny opis gry: `koncepcja.md`, szczegółowe zasady: `zasady.md`, pojęcia: `../CONTEXT.md`
 
 ## Co wchodzi?

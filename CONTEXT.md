@@ -75,7 +75,7 @@ Czas do najbliższego głodu, jeśli gracz niczego nie zmieni.
 ## Czas
 
 **Nieobecność**:
-Czas, w którym gra jest zamknięta.
+Czas, w którym gracz nie widzi gry: jest zamknięta, w ukrytej karcie albo na uśpionym urządzeniu.
 _Unikaj_: offline (w tekstach dla gracza)
 
 **Czas gry** (`GameState.time`):
@@ -85,4 +85,12 @@ Czas, który upłynął w świecie gry od jej początku. Nigdy się nie cofa.
 Data i godzina na laptopie albo telefonie. Może się mylić i różnić między urządzeniami.
 
 **Raport** (`Report`):
-Podsumowanie tego, co wydarzyło się podczas nieobecności.
+Podsumowanie tego, co wydarzyło się od początku nieobecności. Niezamknięty obejmuje też kolejne nieobecności i czas między nimi.
+
+## Zapis
+
+**Zapis** (`Save`):
+Przechowana gra: stan, zegar urządzenia i niezamknięty raport.
+
+**Rewizja** (`revision`):
+Numer kolejnej zmiany zapisu przez gracza. Sam upływ czasu jej nie zmienia, więc wyższa rewizja tej samej gry to nowsza decyzja gracza.
