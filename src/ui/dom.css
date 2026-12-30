@@ -1,0 +1,9 @@
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.res-icon { width: 1.25em; height: 1.25em; flex: none; }

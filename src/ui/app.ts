@@ -1,0 +1,52 @@
+import type { GameController, GameView } from "../app/types";
+import "./theme.css";
+import "./app.css";
+import { sceneArt } from "./art";
+import { createBuildingPanel } from "./building/building-panel";
+import { createCastleView } from "./castle/castle-view";
+import { createForecast } from "./forecast/forecast";
+import { createResourceBar } from "./hud/resource-bar";
+import { createQueuePanel } from "./queue/queue-panel";
+import { createReportDialog } from "./report/report-dialog";
+import { PROBLEMS } from "./texts";
+import { createToast } from "./toast/toast";
+
+/** Składa cały ekran gry w `root` i podpina go do kontrolera. */
+export function mountApp(root: HTMLElement, controller: GameController): void {
+  const toast = createToast();
+  const resources = createResourceBar(sceneArt);
+  const forecast = createForecast();
+  const castle = createCastleView(sceneArt, controller.view.config, (place) => {
+    panel.open(place);
+    castle.setSelected(place);
+  });
+  const panel = createBuildingPanel(sceneArt, controller, toast.notify, () => castle.setSelected(null));
+  const queue = createQueuePanel(sceneArt, controller, toast.notify);
+  const report = createReportDialog(sceneArt, () => controller.dismissReport());
+
+  const problem = section("p", "app-problem");
+  problem.setAttribute("role", "alert");
+  problem.hidden = true;
+
+  const top = section("header", "app-top", resources.el);
+  const main = section("main", "app-castle", castle.el);
+  const side = section("aside", "app-side", forecast.el, panel.el, queue.el);
+  root.replaceChildren(section("div", "app", problem, top, main, side), toast.el, report.el);
+
+  const components = [resources, forecast, castle, panel, queue, report];
+  const update = (view: GameView) => {
+    const text = view.problem ? PROBLEMS[view.problem] : "";
+    if (problem.textContent !== text) problem.textContent = text;
+    problem.hidden = !text;
+    for (const component of components) component.update(view);
+  };
+  update(controller.view);
+  controller.subscribe(update);
+}
+
+function section(tag: string, className: string, ...children: HTMLElement[]): HTMLElement {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.append(...children);
+  return el;
+}
