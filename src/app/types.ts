@@ -49,4 +49,45 @@ export interface GameController {
   reorderQueue(itemIds: readonly number[]): ActionFeedback;
   cancel(itemId: number): ActionFeedback;
   dismissReport(): void;
+  /** Zastępuje grę wcześniejszą kopią zapisu. false: tekst nie jest zdrowym zapisem. */
+  restore(text: string): boolean;
+}
+
+/** Miejsce na jeden tekst w przeglądarce. Obie metody mogą rzucić wyjątkiem. */
+export interface TextSlot {
+  read(): string | null;
+  write(text: string): void;
+}
+
+/**
+ * local: gra działa bez konta Claude i zapisuje się tylko na tym urządzeniu;
+ * saving: zmiany są w drodze do sieci; saved: sieć ma wszystko;
+ * offline: sieć nie odpowiada, próbujemy dalej.
+ */
+export type SyncStatus = "local" | "saving" | "saved" | "offline";
+
+/**
+ * daily: zdrowy zapis sprzed kolejnego dnia gry; replaced: ustąpił zapisowi z innego urządzenia;
+ * beforeRestore: gra sprzed przywrócenia kopii.
+ */
+export type CopyReason = "daily" | "replaced" | "beforeRestore";
+
+export interface SaveCopy {
+  /** Zegar urządzenia przy odłożeniu kopii. */
+  at: number;
+  reason: CopyReason;
+  text: string;
+}
+
+export type SaveFile = (filename: string, text: string) => Promise<"saved" | "declined" | "failed">;
+
+/** Wszystko, co gracz może zrobić ze swoim zapisem. */
+export interface SaveCenter {
+  status(): SyncStatus;
+  /** Kopie z tego urządzenia, od najnowszej. */
+  copies(): SaveCopy[];
+  current(): string | null;
+  restore(text: string): boolean;
+  /** null: w tym miejscu nie da się pobrać pliku. */
+  download(): Promise<SaveFile | null>;
 }

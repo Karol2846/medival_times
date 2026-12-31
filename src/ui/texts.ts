@@ -1,5 +1,5 @@
 import type { ActionError } from "../game/actions";
-import type { GameProblem } from "../app/types";
+import type { CopyReason, GameProblem, SyncStatus } from "../app/types";
 import type { BuildingType, Resource } from "../game/types";
 
 export const RESOURCE_NAMES: Record<Resource, string> = {
@@ -31,7 +31,20 @@ export const ACTION_ERRORS: Record<ActionError, string> = {
 
 export const PROBLEMS: Record<GameProblem, string> = {
   unavailable: "Przeglądarka nie pozwala zapisać gry. Po zamknięciu strony postęp zniknie.",
-  corrupted: "Zapis gry był uszkodzony. Jego kopia została odłożona, a gra ruszyła od nowa.",
+  corrupted: "Zapis gry był uszkodzony. Gra ruszyła od nowa. Wcześniejszą kopię przywrócisz przyciskiem „Zapis gry” na dole.",
   newerVersion: "Zapis pochodzi z nowszej wersji gry. Odśwież stronę. Do tego czasu nic się nie zapisuje.",
   clockBehind: "Zegar urządzenia jest cofnięty. Gra ruszy, gdy nadrobi różnicę. Sprawdź datę i godzinę.",
+};
+
+export const SYNC_STATUS: Record<SyncStatus, string> = {
+  local: "Zapis tylko na tym urządzeniu",
+  saving: "Zapisuję online…",
+  saved: "Zapisano online",
+  offline: "Brak połączenia. Zapis czeka na tym urządzeniu",
+};
+
+export const COPY_REASONS: Record<CopyReason, string> = {
+  daily: "Kopia dzienna",
+  replaced: "Gra zastąpiona zapisem z innego urządzenia",
+  beforeRestore: "Gra sprzed przywrócenia kopii",
 };

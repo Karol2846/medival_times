@@ -1,0 +1,8 @@
+.app-loading { margin: 0; padding: 40vh 20px 0; text-align: center; font: 1.125rem/1.4 var(--font-title); }
+.save-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 2px; }
+.save-status { color: var(--ink-soft); font-size: 0.875rem; }
+.save-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.save-copies { display: grid; gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.save-copies li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.save-copies .btn { flex: none; }
+.save-copies .report-note { display: block; }
