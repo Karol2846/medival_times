@@ -18,12 +18,21 @@ test("stopień zagrożenia zależy od czasu do głodu", () => {
   expect(hungerLevel(config.forecast, now, now, true)).toBe("hungry");
 });
 
-test("tekst ma jedną kropkę i radzi przesunąć farmę, która już jest w kolejce", () => {
+test("tekst ma jedną kropkę i radzi przesunąć farmę tylko wtedy, gdy ma dokąd", () => {
   const state = createGame(config);
   const view: GameView = {
     config, state, castleId: 1, hungerAt: 5 * DAY + 3 * HOUR, plan: new Map(), report: null, problem: null,
   };
   expect(forecastText(view)).toMatchObject({ title: "Uwaga, głód za 5 d 3 godz.", advice: "Postaw albo ulepsz farmę." });
-  state.castles[0]!.queue.push({ id: 9, place: 2, type: "farm" });
+  const { queue } = state.castles[0]!;
+  queue.push({ id: 9, place: 4, type: "farm" });
+  expect(forecastText(view).advice).toBe("Postaw albo ulepsz farmę.");
+  queue.unshift({ id: 8, place: "keep", type: "keep" });
   expect(forecastText(view).advice).toBe("Przesuń farmę wyżej w kolejce.");
+  // Drugi poziom farmy czeka na Zamek przed nim, więc wyżej nie wejdzie. Zamiana dwóch farm nic nie daje.
+  queue[1] = { id: 9, place: 2, type: "farm" };
+  expect(forecastText(view).advice).toBe("Postaw albo ulepsz farmę.");
+  state.castles[0]!.buildings.push({ place: 4, type: "farm", level: 1 });
+  queue.push({ id: 10, place: 4, type: "farm" });
+  expect(forecastText(view).advice).toBe("Postaw albo ulepsz farmę.");
 });

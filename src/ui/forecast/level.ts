@@ -1,6 +1,8 @@
 import type { GameView } from "../../app/types";
+import { queueProblem } from "../../game/actions";
 import type { GameConfig } from "../../game/config";
 import { findCastle } from "../../game/rules";
+import type { Castle } from "../../game/types";
 import { DAY } from "../../game/units";
 import { formatDuration, formatNumber } from "../format";
 import { sentence } from "../queue/labels";
@@ -27,10 +29,22 @@ export interface ForecastText {
   advice: string;
 }
 
+/** Czy jakaś farma może wyprzedzić coś innego niż farma. Nie może np. ta, która czeka na wyższy Zamek. */
+function farmCanRise(castle: Castle, config: GameConfig): boolean {
+  const { queue } = castle;
+  // Farma na samym początku i tak nie wystarczy, bo prognoza już ją uwzględnia.
+  if (queue[0]?.type === "farm") return false;
+  return queue.some((farm, from) => {
+    if (farm.type !== "farm") return false;
+    const to = queue.slice(0, from).findLastIndex((q) => q.type !== "farm");
+    return !queueProblem(config, castle, queue.toSpliced(from, 1).toSpliced(to, 0, farm));
+  });
+}
+
 export function forecastText({ config, state, castleId, hungerAt }: GameView): ForecastText {
   const level = hungerLevel(config.forecast, hungerAt, state.time, state.hungry);
   const castle = findCastle(state, castleId);
-  const adviceFor = (move: string) => (castle?.queue.some((q) => q.type === "farm") ? move : "Postaw albo ulepsz farmę.");
+  const adviceFor = (move: string) => (castle && farmCanRise(castle, config) ? move : "Postaw albo ulepsz farmę.");
   const left = formatDuration((hungerAt ?? state.time) - state.time);
   switch (level) {
     case "calm":

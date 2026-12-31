@@ -1,11 +1,11 @@
-/* Drobny ruch w scenie. Animujemy tylko transform i opacity, żeby telefon się nie męczył. */
+/* Drobny ruch, tylko w scenie: miniatury w długiej kolejce dołożyłyby setki animacji. Animujemy tylko transform i opacity, żeby telefon się nie męczył. */
 .art-flag, .art-smoke, .art-sails, .art-glow { transform-box: fill-box; }
-.art-flag { transform-origin: left center; animation: art-wave 2.8s ease-in-out infinite alternate; }
-.art-smoke { transform-origin: center; animation: art-rise 4.5s ease-out infinite; }
-.art-smoke-1 { animation-delay: -1.5s; }
-.art-smoke-2 { animation-delay: -3s; }
-.art-sails { transform-origin: center; animation: art-turn 24s linear infinite; }
-.art-glow { animation: art-glow 2.4s ease-in-out infinite alternate; }
+.castle-scene .art-flag { transform-origin: left center; animation: art-wave 2.8s ease-in-out infinite alternate; }
+.castle-scene .art-smoke { transform-origin: center; animation: art-rise 4.5s ease-out infinite; }
+.castle-scene .art-smoke-1 { animation-delay: -1.5s; }
+.castle-scene .art-smoke-2 { animation-delay: -3s; }
+.castle-scene .art-sails { transform-origin: center; animation: art-turn 24s linear infinite; }
+.castle-scene .art-glow { animation: art-glow 2.4s ease-in-out infinite alternate; }
 @keyframes art-wave { from { transform: skewY(-5deg); } to { transform: skewY(6deg) scaleX(0.92); } }
 @keyframes art-rise { from { transform: translateY(4px) scale(0.7); opacity: 0.85; } to { transform: translate(5px, -14px) scale(1.25); opacity: 0; } }
 @keyframes art-turn { to { transform: rotate(360deg); } }

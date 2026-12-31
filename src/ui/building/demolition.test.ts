@@ -33,11 +33,11 @@ test("mówi o czasie, zwrocie i usuwanych pozycjach", () => {
   expect(demolishQuestion(withUpgrades(config), 4)).toBeNull();
 });
 
-test("ostrzega o mieszkańcach tylko wtedy, gdy ktoś odejdzie", () => {
-  expect(demolishQuestion(viewOf(start), 5)).toContain("odejdą");
+test("przy domu uprzedza o mieszkańcach, także gdy dziś wszyscy by się zmieścili", () => {
   const empty = structuredClone(start);
-  castleOf(empty).population = 10;
-  expect(demolishQuestion(viewOf(empty), 5)).not.toContain("odejdą");
+  castleOf(empty).population = 0;
+  expect(demolishQuestion(viewOf(empty), 5)).toContain("odejdą");
+  expect(demolishQuestion(viewOf(empty), 4)).not.toContain("odejdą");
 });
 
 test("o przerwanie burzenia pyta tylko, gdy coś wypadnie z kolejki", () => {

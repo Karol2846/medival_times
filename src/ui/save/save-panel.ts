@@ -94,6 +94,12 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
     return el("li", "", el("span", "", el("strong", "num", date), el("span", "report-note", COPY_REASONS[copy.reason])), restore);
   }
 
+  /** Komunikat pod otwartym oknem byłby niewidoczny. */
+  function fail(message: string): void {
+    dialog.close();
+    notify(message);
+  }
+
   open.addEventListener("click", () => {
     render();
     dialog.showModal();
@@ -102,18 +108,19 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
   close.addEventListener("click", () => dialog.close());
   function restoreChosen(): void {
     if (chosen === null) return;
-    const restored = saves.restore(chosen);
+    // Najpierw zamknięcie: przywrócenie potrafi otworzyć raport, a po nim focus ma wrócić na stronę.
     dialog.close();
+    const restored = saves.restore(chosen);
     notify(restored ? "Przywrócono grę z kopii." : "Nie udało się przywrócić tej kopii.");
   }
 
   download.addEventListener("click", async () => {
     const text = saves.current();
-    if (!save || text === null) return notify("Nie ma jeszcze czego pobrać.");
+    if (!save || text === null) return fail("Nie ma jeszcze czego pobrać.");
     const now = new Date();
     const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
     const result = await save(`medival_times-${day}.json`, text);
-    if (result === "failed") notify("Nie udało się pobrać kopii. Spróbuj na komputerze.");
+    if (result === "failed") fail("Nie udało się pobrać kopii. Spróbuj na komputerze.");
   });
 
   upload.addEventListener("click", () => file.click());
@@ -124,7 +131,7 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
     try {
       ask(await picked.text(), `plik ${picked.name}`, upload);
     } catch {
-      notify("Nie udało się odczytać pliku.");
+      fail("Nie udało się odczytać pliku.");
     }
   });
 
