@@ -1,6 +1,6 @@
 # Plan MVP
 
-Status: etapy 1 (config i silnik) i 2 (ekran miasta) zrobione, dalej etap 3.
+Status: etapy 1 (config i silnik) i 2 (ekran miasta) zrobione, etap 3 w toku: zostało sprawdzenie na telefonie Karola.
 Pełny opis gry: `koncepcja.md`, szczegółowe zasady: `zasady.md`, pojęcia: `../CONTEXT.md`
 
 ## Co wchodzi?
@@ -25,7 +25,7 @@ Armia, walka, szpital, mapa, posterunki, obce zamki, zarządcy, stal, tartak, ta
 ## Technologia
 - TypeScript, HTML/CSS, grafika SVG, w przeglądarce.
 - Tempo, koszty i produkcja w jednym configu.
-- Prywatna strona na koncie Claude z zapisem online (zapis trzeba najpierw sprawdzić).
+- Prywatna strona na koncie Claude z zapisem online.
 
 ## Etapy
 1. **Config i silnik**: surowce, ludność, kolejka, czas offline.

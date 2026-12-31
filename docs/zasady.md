@@ -10,10 +10,10 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 
 ## Budynki
 - ✅ Na początku dostępne są tylko **budynki podstawowe**, zaawansowane pojawiają się z czasem.
-  - 🟡 Podstawowe to wszystkie siedem z MVP. Zaawansowane odblokuje poziom Zamku.
+  - ✅ Podstawowe to wszystkie siedem z MVP. Zaawansowane odblokuje poziom Zamku.
 - ✅ Może stać kilka takich samych budynków, poza Zamkiem i murami.
 - ✅ Poziom budynku nie przekracza poziomu Zamku. Najwyższy poziom to 30, a murów 17.
-- 🟡 Ulepszany budynek działa w tym czasie na starym poziomie.
+- ✅ Ulepszany budynek działa w tym czasie na starym poziomie.
 - 🟡 Budynków nie da się burzyć.
 
 ## Parcele
@@ -27,22 +27,22 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 - ✅ Kolejka nie ma limitu długości.
   - Powód: da się zaplanować cały tydzień.
 - ✅ Koszt pobiera się przy starcie budowy, nie przy dodaniu do kolejki.
-- ✅ Gdy brakuje surowców, kolejka czeka. Nic nie wskakuje przed pierwszą pozycję.
+- ✅ Brak surowców nie blokuje dodania do kolejki, budowa czeka. Nic nie wskakuje przed pierwszą pozycję.
 - ✅ Równoległe budowy: 1 na start, 2 od Zamku 3, 3 od 6, 4 od 10, 5 od 15.
 - ✅ Budowa kosztuje drewno, kamień i złoto, nigdy żywność.
   - Powód: budowanie nie może wywołać głodu przez sam koszt.
 - ✅ Przerwana budowa zwraca 100% surowców, nawet ponad pojemność.
 - ✅ Usunięcie pozycji usuwa też te, które bez niej są niemożliwe.
 - ✅ Przestawienie, które zablokowałoby kolejkę, jest odrzucane.
-  - 🟡 Gdy cała grupa poziomów nie może stanąć w wybranym miejscu, każdy poziom idzie tak daleko, jak się da, także między poziomy innego budynku. Powód: „farma na początek” ma działać, nawet gdy farma czeka na Zamek.
+  - ✅ Gdy cała grupa poziomów nie może stanąć w wybranym miejscu, każdy poziom idzie tak daleko, jak się da, także między poziomy innego budynku. Powód: „farma na początek” ma działać, nawet gdy farma czeka na Zamek.
 
 ## Mieszkańcy i żywność
 - ✅ Mieszkańcy jedzą żywność i płacą podatki w złocie.
 - ✅ Podczas głodu co godzinę ubywa 1% limitu mieszkańców. Ubywanie kończy się, gdy farmy wykarmią resztę, najpóźniej przy **50% limitu**.
 - ✅ Gdy jest żywność, **co minutę** przybywa 1% limitu mieszkańców.
-  - 🟡 Warunek: farmy wykarmią nowych albo zapas starczy na 24 godziny.
+  - ✅ Warunek: farmy wykarmią nowych albo zapas starczy na 24 godziny.
 - ✅ Prognoza żywności uwzględnia kolejkę, więc widzi też głód po nowych domach.
-  - 🟡 Patrzy 14 dni naprzód. Ostrzega wyraźniej, gdy głód nadejdzie w ciągu 7 dni, a najmocniej w ciągu doby. Powód: gracz wraca zwykle raz w tygodniu.
+  - ✅ Patrzy 14 dni naprzód. Ostrzega wyraźniej, gdy głód nadejdzie w ciągu 7 dni, a najmocniej w ciągu doby. Powód: gracz wraca zwykle raz w tygodniu.
 
 ## Magazyny i tempo
 - ✅ Magazyny i kolejka mieszczą co najmniej tydzień.
@@ -54,12 +54,19 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 ## Czas i nieobecność
 - ✅ Tydzień nieobecności daje taki sam wynik jak tydzień z otwartą grą.
 - ✅ Pod nieobecność nie ma najazdów, a armia nie umiera.
-- 🟡 Gdy zegar urządzenia pokazuje wcześniejszą godzinę niż przy ostatnim zapisie, nic nie przepada:
+- ✅ Gdy zegar urządzenia pokazuje wcześniejszą godzinę niż przy ostatnim zapisie, nic nie przepada:
   - do doby różnicy gra stoi, aż zegar nadrobi. Powód: przesiadka między laptopem i telefonem nie dolicza czasu dwa razy,
   - powyżej doby gra uznaje, że zegar był źle ustawiony, i od razu liczy dalej.
   - gdy gra stoi z tego powodu, mówi o tym graczowi.
-- 🟡 Raport pojawia się po nieobecności trwającej co najmniej 5 minut. Niezamknięty raport czeka i obejmuje też kolejne nieobecności.
+- ✅ Raport pojawia się po nieobecności trwającej co najmniej 5 minut. Niezamknięty raport czeka i obejmuje też kolejne nieobecności.
   - Powód: krótkie przełączenie karty nie powinno przerywać gry, a nic z dłuższej przerwy nie może umknąć.
-- 🟡 Gdy gra jest otwarta w dwóch miejscach, obowiązuje ostatnia akcja gracza, a druga karta przejmuje jej stan.
-- 🟡 Uszkodzony zapis jest odkładany jako kopia i rusza nowa gra. Zapisu z nowszej wersji gry starsza wersja nie nadpisuje.
+- ✅ Gdy gra jest otwarta w dwóch miejscach, obowiązuje ostatnia akcja gracza, a druga karta przejmuje jej stan.
 - ❓ Czy głód i brak złota mają ruszać armię pod nieobecność? Kłóci się to z zasadą, że armia wtedy nie umiera. Do ustalenia razem z armią.
+
+## Zapis
+- ✅ Gra ma jeden zapis online, wspólny dla urządzeń gracza. Poza stroną w Claude zapisuje się tylko na urządzeniu.
+- 🟡 Gdy dwa urządzenia grały osobno bez sieci, wygrywa to, na którym gracz podjął więcej decyzji, a przy remisie zapis online. Druga gra trafia do kopii.
+- 🟡 Nowe urządzenie bez połączenia czeka na zapis online. Powód: inaczej powstałaby druga gra obok istniejącej.
+- 🟡 Uszkodzony zapis ustępuje zdrowemu zapisowi online. Gdy takiego nie ma, zostaje odłożony i rusza nowa gra. Zapisu z nowszej wersji gry starsza wersja nie nadpisuje.
+- 🟡 Gra odkłada na urządzeniu jedną zdrową kopię na dobę i trzyma trzy ostatnie. Gracz może przywrócić kopię albo wczytać ją z pliku. Powód: uszkodzonego zapisu nie da się przywrócić, potrzebna jest zdrowa kopia sprzed awarii.
+- 🟡 Przywrócona kopia obowiązuje na wszystkich urządzeniach i dolicza czas od chwili jej zapisania.
