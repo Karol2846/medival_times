@@ -1,5 +1,5 @@
 import { RESOURCES, type Amounts, type BuildingType, type Place } from "../../game/types";
-import { formatUnits, plural } from "../format";
+import { formatNumber, formatUnits, plural } from "../format";
 import { BUILDING_NAMES, RESOURCE_NAMES } from "../texts";
 
 /** Numer parceli dla gracza liczy się od 1. Zamek i mury parceli nie mają. */
@@ -52,6 +52,13 @@ export function groupByBuilding(builds: readonly BuiltLevel[]): LevelsOfBuilding
     .sort((a, b) => a.castleId - b.castleId || placeOrder(a.place) - placeOrder(b.place))
     .map(({ type, place, levels }) => ({ type, place, levels }));
 }
+
+/** „3 pozycje”. */
+export const entries = (n: number): string => `${formatNumber(n)} ${plural(n, "pozycja", "pozycje", "pozycji")}`;
+
+/** Dopisek do pytania, ze spacją na początku. */
+export const droppedText = (n: number): string =>
+  n === 0 ? "" : ` Z kolejki ${plural(n, "wypadnie", "wypadną", "wypadnie")} też ${entries(n)}.`;
 
 const MAX_LISTED = 3;
 
