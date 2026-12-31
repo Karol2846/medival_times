@@ -1,6 +1,6 @@
 import type { ActionFeedback, GameController, GameView } from "../../app/types";
 import { cancel, demolish } from "../../game/actions";
-import { buildingAt, demolishProblem, demolitionAt, findCastle, populationLimit } from "../../game/rules";
+import { buildingAt, demolishProblem, demolitionAt, findCastle } from "../../game/rules";
 import type { Demolition, Place } from "../../game/types";
 import type { Notify } from "../component";
 import { button, el, setText } from "../dom";
@@ -14,17 +14,15 @@ export function demolishQuestion({ state, castleId, config }: GameView, place: P
   const result = demolish(state, castleId, place, config);
   if (!result.ok) return null;
   const demolition = demolitionAt(findCastle(result.state, castleId)!, place)!;
-  const castle = findCastle(state, castleId)!;
   const { type, level } = demolition;
   const refund = listAmounts(demolition.refund);
   const share = Math.round(config.demolition.refundShare * 100);
-  const without = { ...castle, buildings: castle.buildings.filter((b) => b.place !== place) };
-  const leaving = type === "house" ? Math.max(0, castle.population - populationLimit(config, without)) : 0;
   return (
     `Zburzyć cały budynek: ${BUILDING_NAMES[type]}, poziom ${level}? ` +
     sentence(`Burzenie potrwa ${formatDuration(demolition.endsAt - demolition.startedAt)}`) +
     ` Potem wróci ${share}% kosztu wszystkich poziomów${refund ? `: ${refund}` : ""}.` +
-    (leaving > 0 ? " Mieszkańcy, dla których zabraknie miejsca, odejdą." : "") +
+    // Zawsze, bo do końca burzenia mieszkańców może jeszcze przybyć.
+    (type === "house" ? " Mieszkańcy, dla których zabraknie miejsca, odejdą." : "") +
     droppedText(result.dropped.length)
   );
 }

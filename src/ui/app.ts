@@ -19,6 +19,8 @@ export function mountApp(root: HTMLElement, controller: GameController, saves: S
   const forecast = createForecast();
   const castle = createCastleView(sceneArt, controller.view.config, (place) => {
     panel.open(place);
+    // Na laptopie panel otwiera się na górze kolumny, która mogła być przewinięta do kolejki.
+    side.scrollTop = 0;
     castle.setSelected(place);
   });
   const panel = createBuildingPanel(sceneArt, controller, toast.notify, () => castle.setSelected(null));
