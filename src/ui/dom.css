@@ -8,5 +8,6 @@
 }
 .res-icon { width: 1.25em; height: 1.25em; flex: none; }
 .question { display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border: 2px solid var(--accent); border-radius: 10px; background: var(--paper-deep); }
-.question > p.num { margin: 0; }
+.question > p { margin: 0; }
+.question-warning { color: var(--bad); font-weight: 700; }
 .question-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

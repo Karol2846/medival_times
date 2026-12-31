@@ -191,19 +191,37 @@ describe("burzenie", () => {
     expect(castleOf(next).demolitions).toHaveLength(1);
   });
 
-  test("blokady: stałe budynki, puste miejsce, ulepszany, już burzony i ostatni swojego rodzaju", () => {
+  test("blokady: stałe budynki, puste miejsce, ulepszany i już burzony", () => {
     const errors = (state: GameState, ...places: Place[]) => places.map((p) => errorOf(demolish(state, 1, p, rich)));
     expect(errors(start, "keep", "walls", 6)).toEqual(["permanent", "permanent", "nothingToDemolish"]);
-    expect(errors(start, 0, 1)).toEqual(["lastOfType", "lastOfType"]);
     expect(errorOf(demolish(start, 9, 4, rich))).toBe("unknownCastle");
     expect(errors(build(start, rich, [4, "farm"]), 4)).toEqual(["beingUpgraded"]);
 
-    const both = unwrap(demolish(unwrap(demolish(start, 1, 4, rich)).state, 1, 5, rich)).state;
-    expect(errors(both, 4)).toEqual(["alreadyDemolishing"]);
-    // Druga farma i drugi dom jeszcze stoją, ale już się nie liczą.
-    expect(errors(both, 2, 3)).toEqual(["lastOfType", "lastOfType"]);
-    // Farma dopiero w budowie też jeszcze nikogo nie karmi.
-    expect(errors(build(both, rich, [6, "farm"]), 2)).toEqual(["lastOfType"]);
+    expect(errors(unwrap(demolish(start, 1, 4, rich)).state, 4)).toEqual(["alreadyDemolishing"]);
+  });
+
+  test("ostatniej chaty drwala i ostatniego kamieniarza nie można zburzyć", () => {
+    const errors = (state: GameState, ...places: Place[]) => places.map((p) => errorOf(demolish(state, 1, p, rich)));
+    expect(errors(start, 0, 1)).toEqual(["lastOfType", "lastOfType"]);
+    // Druga chata dopiero w budowie jeszcze niczego nie daje.
+    const second = build(start, rich, [6, "woodcutter"]);
+    expect(errors(second, 0)).toEqual(["lastOfType"]);
+    const ready = advance(second, DAY, rich).state;
+    expect(errors(ready, 0)).toEqual([null]);
+    // Burzona jeszcze stoi, ale już się nie liczy.
+    expect(errors(unwrap(demolish(ready, 1, 6, rich)).state, 0)).toEqual(["lastOfType"]);
+  });
+
+  test("ostatnią farmę i ostatni dom można zburzyć", () => {
+    let state = start as GameState;
+    for (const place of [2, 3, 4, 5]) ({ state } = unwrap(demolish(state, 1, place, rich)));
+    const empty = advance(state, DAY, rich).state;
+    expect(castleOf(empty).buildings.map((b) => b.type)).toEqual(["keep", "walls", "woodcutter", "quarry"]);
+    expect(castleOf(empty)).toMatchObject({ population: 0, populationChange: null });
+    expect(empty.hungry).toBe(false);
+    // Nowy dom i farma znów przyciągają ludzi.
+    const rebuilt = advance(build(empty, rich, [2, "farm"], [3, "house"]), 3 * DAY, rich).state;
+    expect(castleOf(rebuilt).population).toBe(10);
   });
 
   test("ostatni magazyn wolno zburzyć", () => {
@@ -237,6 +255,30 @@ describe("burzenie", () => {
     // Zablokowana farma rusza od razu, więc ubywa tylko jej koszt.
     expect(result.state.resources.wood).toBe(state.resources.wood - toUnits(20));
     expect(levelAt(castleOf(advance(result.state, DAY, rich).state), 4)).toBe(3);
+  });
+
+  test("przerwanie burzenia usuwa z kolejki nowy budynek tego samego typu, a stary zostaje na swoim poziomie", () => {
+    const state = build(unwrap(demolish(start, 1, 4, rich)).state, rich, [4, "farm"], [4, "farm"]);
+    const planned = castleOf(state).queue;
+    expect(planned).toHaveLength(2);
+    const result = unwrap(cancel(state, 1, [castleOf(state).demolitions[0]!.id], rich));
+    expect(result.dropped).toEqual(planned);
+    expect(castleOf(result.state)).toMatchObject({ queue: [], constructions: [], demolitions: [] });
+    expect(levelAt(castleOf(advance(result.state, DAY, rich).state), 4)).toBe(3);
+  });
+
+  test("przerwanie burzenia nie rusza kolejki innych parceli", () => {
+    // Bez surowców nic nie rusza, więc cała reszta zostaje w kolejce.
+    const poor = structuredClone(start) as GameState;
+    for (const r of ["wood", "stone", "gold"] as const) poor.resources[r] = 0;
+    const razing = unwrap(demolish(poor, 1, 4, rich)).state;
+    const both = unwrap(demolish(razing, 1, 5, rich)).state;
+    const state = build(both, rich, [2, "farm"], [4, "farm"], [5, "house"], [3, "house"]);
+    const [farm, dropped, onOtherDemolition, house] = castleOf(state).queue;
+    const result = unwrap(cancel(state, 1, [castleOf(state).demolitions[0]!.id], rich));
+    expect(result.dropped).toEqual([dropped]);
+    expect(castleOf(result.state).queue).toEqual([farm, onOtherDemolition, house]);
+    expect(castleOf(result.state).demolitions).toMatchObject([{ place: 5 }]);
   });
 
   test("po zburzeniu domu mieszkańcy ponad limit odchodzą od razu", () => {
@@ -290,14 +332,14 @@ function checkInvariants(state: GameState): void {
   for (const amount of Object.values(state.resources)) {
     expect(Number.isSafeInteger(amount) && amount >= 0).toBe(true);
   }
-  expect(Number.isSafeInteger(castle.population) && castle.population > 0).toBe(true);
+  expect(Number.isSafeInteger(castle.population) && castle.population >= 0).toBe(true);
   expect(castle.constructions.length).toBeLessThanOrEqual(parallelBuilds(config, levelAt(castle, "keep")));
   const ids = [...castle.queue, ...castle.constructions, ...castle.demolitions].map((q) => q.id);
   expect(new Set(ids).size).toBe(ids.length);
   expect(new Set(castle.constructions.map((c) => c.place)).size).toBe(castle.constructions.length);
   expect(castle.population).toBeLessThanOrEqual(populationLimit(config, castle));
   for (const { place } of castle.demolitions) expect(demolishProblem(castle, place)).toBe("alreadyDemolishing");
-  for (const type of ["woodcutter", "quarry", "farm", "house"]) {
+  for (const type of ["woodcutter", "quarry"]) {
     const staying = castle.buildings.filter((b) => b.type === type && !castle.demolitions.some((d) => d.place === b.place));
     expect(staying.length).toBeGreaterThan(0);
   }

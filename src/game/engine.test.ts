@@ -125,8 +125,8 @@ const scenarios: Scenario[] = [
     config: crowdedPlots,
     state: fillQueue(demolishAll(createGame(crowdedPlots), crowdedPlots), crowdedPlots, prng(8), 60),
     check: ({ state, events }, start) => {
-      expect(castleOf(start).demolitions.length).toBe(3);
-      expect(events.filter((e) => e.kind === "demolished")).toHaveLength(3);
+      expect(castleOf(start).demolitions.length).toBe(5);
+      expect(events.filter((e) => e.kind === "demolished")).toHaveLength(5);
       const rebuilt = castleOf(start).demolitions.filter(({ place }) => castleOf(state).buildings.some((b) => b.place === place));
       expect(rebuilt.length).toBeGreaterThan(0);
     },

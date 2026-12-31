@@ -1,7 +1,7 @@
 import type { ActionFeedback, GameController, GameView } from "../../app/types";
 import { cancel, demolish } from "../../game/actions";
-import { buildingAt, demolishProblem, demolitionAt, findCastle } from "../../game/rules";
-import type { Demolition, Place } from "../../game/types";
+import { buildingAt, demolishProblem, demolitionAt, findCastle, isLastOfType } from "../../game/rules";
+import type { BuildingType, Demolition, Place } from "../../game/types";
 import type { Notify } from "../component";
 import { button, el, setText } from "../dom";
 import { formatDuration } from "../format";
@@ -25,6 +25,18 @@ export function demolishQuestion({ state, castleId, config }: GameView, place: P
     (type === "house" ? " Mieszkańcy, dla których zabraknie miejsca, odejdą." : "") +
     droppedText(result.dropped.length)
   );
+}
+
+const LAST_WARNINGS: Partial<Record<BuildingType, string>> = {
+  farm: "To ostatnia farma. Gdy skończy się żywność, zacznie się głód.",
+  house: "To ostatni dom. Bez mieszkańców nie będzie złota.",
+};
+
+/** Ostrzeżenie do pytania o zburzenie ostatniej farmy albo domu; null, gdy nie ma przed czym ostrzegać. */
+export function demolishWarning({ state, castleId }: GameView, place: Place): string | null {
+  const castle = findCastle(state, castleId)!;
+  const building = buildingAt(castle, place);
+  return building && isLastOfType(castle, place) ? (LAST_WARNINGS[building.type] ?? null) : null;
 }
 
 /** Pytanie przed przerwaniem burzenia; null, gdy nic przez to nie przepadnie i pytać nie trzeba. */
@@ -120,7 +132,10 @@ export function createDemolition(controller: GameController, notify: Notify, ren
       const parent = demolition ? interrupt : box;
       if (question.el.parentElement !== parent) parent.append(question.el);
       question.el.hidden = !asking;
-      if (message !== null) question.show(message, demolition ? "Przerwij burzenie" : "Zburz");
+      if (message !== null) {
+        if (demolition) question.show(message, "Przerwij burzenie");
+        else question.show(message, "Zburz", demolishWarning(view, at));
+      }
       stop.hidden = asking;
       start.hidden = asking || problem !== null;
       reason.hidden = problem === null;

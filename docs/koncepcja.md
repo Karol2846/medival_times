@@ -12,7 +12,8 @@ Własna gra: własne nazwy, budynki, jednostki, mapa i grafika.
 
 ## Zamek
 - Rozbudowa budynków to jedna z dwóch głównych części gry.
-- Kolejka i magazyny mieszczą co najmniej tydzień.
+- Kolejka mieści co najmniej tydzień.
+- Sam Zamek mieści tydzień produkcji jednego budynku danego typu, np. jednej chaty drwala. Przy większej produkcji potrzebne są magazyny.
 - Budynki stoją na wyznaczonych miejscach.
 - **Zamek** to główny budynek: odblokowuje budynki, jednostki, poziomy i więcej budów naraz.
 - **Mury** to jeden budynek z poziomami. Odblokowują nowe miejsca, później też obronę.
@@ -40,6 +41,8 @@ Własna gra: własne nazwy, budynki, jednostki, mapa i grafika.
 - Wspólny magazyn dla wszystkich zamków w danym świecie.
 - Podstawowe: drewno, kamień, żywność, złoto.
 - Złoto pochodzi od mieszkańców (domy) i specjalnych budowli, np. targu.
+- **Kupiec** obok zamku: zawsze można u niego wymienić surowce, np. drewno na kamień, żywność albo złoto.
+  - Ceny są korzystne dla kupca, więc gracz na wymianie traci.
 
 ## Ludność i utrzymanie
 - Mieszkańcy jedzą żywność i płacą podatki w złocie.
