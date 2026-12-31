@@ -41,6 +41,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
   /** Rewizja ostatnio wczytana albo zapisana. 0: gra jeszcze nie zna żadnego zapisu, więc ustąpi każdemu. */
   let revision = 0;
   let decisions = 0;
+  let decidedAt = startedAt;
   /** Jest zmiana, której nie da się odtworzyć z upływu czasu, a której nie ma w magazynie. */
   let dirty = true;
   let lastSave = session.wallTime;
@@ -82,12 +83,14 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     // Karta ze starszą grą ma zwykle wyższą rewizję, a i tak musi ustąpić nowszej grze.
     const isNewer = sameGame ? save.revision > revision : revision === 0 || save.startedAt > startedAt;
     if (!isNewer && !sameButLater) return false;
+    if (!sameGame) startedOver = false;
     startedAt = save.startedAt;
     shown = sameButLater ? (shown ?? save.report) : save.report;
     running = save.report;
     session = save.session;
     revision = save.revision;
     decisions = save.decisions;
+    decidedAt = save.decidedAt;
     dirty = false;
     lastSave = host.now();
     forecastAt = null;
@@ -109,7 +112,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
         store.backup(found.text);
         backedUp = found.text;
       }
-      store.write(encodeSave({ startedAt, revision: next, decisions, session, report: running }));
+      store.write(encodeSave({ startedAt, revision: next, decisions, decidedAt, session, report: running }));
       revision = next;
       dirty = false;
       unavailable = false;
@@ -177,6 +180,12 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     publish();
   }
 
+  function countDecision(): void {
+    decisions += 1;
+    decidedAt = Math.floor(host.now());
+    dirty = true;
+  }
+
   function act(perform: (state: GameState, castleId: number) => ActionFeedback & { state?: GameState }): ActionFeedback {
     adoptNewer();
     advanceClock();
@@ -184,8 +193,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     if (state) {
       // Zdarzenia akcji celowo przepadają: raport opisuje tylko upływ czasu.
       session = { ...session, state };
-      decisions += 1;
-      dirty = true;
+      countDecision();
       forecastAt = null;
     }
     if (dirty) save();
@@ -267,8 +275,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
       // Numer gry zostaje, a rewizja rośnie, więc inne karty i urządzenia uznają kopię za najnowszą decyzję.
       session = found.save.session;
       shown = running = found.save.report;
-      decisions += 1;
-      dirty = true;
+      countDecision();
       forecastAt = null;
       startedOver = false;
       advanceClock();

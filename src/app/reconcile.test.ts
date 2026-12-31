@@ -7,9 +7,9 @@ import { reconcile, TIME_PUSH_INTERVAL } from "./reconcile";
 import { decodeSave, encodeSave } from "./save";
 
 const config = testConfig();
-const save = (startedAt: number, revision: number, time = 0, decisions = revision) =>
-  encodeSave({ startedAt, revision, decisions, report: null, session: { wallTime: startedAt + time, state: advance(createGame(config), time, config).state } });
-const mark = (startedAt: number, revision: number, decisions = revision) => ({ startedAt, revision, decisions });
+const save = (startedAt: number, revision: number, time = 0, decisions = revision, decidedAt = 0) =>
+  encodeSave({ startedAt, revision, decisions, decidedAt, report: null, session: { wallTime: startedAt + time, state: advance(createGame(config), time, config).state } });
+const mark = (startedAt: number, revision: number, decisions = revision, decidedAt = 0) => ({ startedAt, revision, decisions, decidedAt });
 const read = (text: string | null) => {
   const found = decodeSave(text!);
   return found.kind === "ok" ? mark(found.save.startedAt, found.save.revision, found.save.decisions) : found.kind;
@@ -30,6 +30,7 @@ describe("jedna strona ma zapis", () => {
     expect(reconcile("{zepsuty", text, mark(1, 3))).toEqual({ ...nothing, local: text, lost: "{zepsuty" });
     expect(reconcile(text, "{zepsuty", mark(1, 3))).toEqual({ ...nothing, remote: text, lost: "{zepsuty" });
     expect(reconcile("{zepsuty", null, null)).toEqual(nothing);
+    expect(reconcile("{zepsuty", "{też zepsuty", null)).toEqual({ ...nothing, local: "{też zepsuty", lost: "{zepsuty" });
   });
 
   test("zapis z nowszej wersji gry nigdy nie jest nadpisany", () => {
@@ -80,6 +81,34 @@ describe("obie strony mają zapis", () => {
   test("urządzenie, które zgubiło nowsze zapisy, nie cofa gry w sieci", () => {
     const [stale, newer] = [save(1, 3), save(1, 7)];
     expect(reconcile(stale, newer, mark(1, 7))).toEqual({ local: newer, remote: null, lost: stale });
+  });
+
+  test("spóźniony, starszy zapis w sieci nie cofa gry, którą urządzenie już zna", () => {
+    const [ours, older] = [save(1, 7), save(1, 5)];
+    expect(reconcile(ours, older, mark(1, 7))).toEqual({ local: null, remote: ours, lost: older });
+    const later = save(1, 9, 0, 5);
+    const merge = reconcile(ours, later, mark(1, 7));
+    expect(read(merge.local)).toEqual(mark(1, 10, 7));
+    expect(merge).toMatchObject({ remote: merge.local, lost: later });
+  });
+
+  test("własny zapis bez potwierdzenia to nie konflikt, ale cudzy o tym samym numerze już tak", () => {
+    const [sent, ours, foreign] = [save(1, 4, 0, 4, 10), save(1, 5), save(1, 4, 0, 4, 11)];
+    const base = { ...mark(1, 3), sent: mark(1, 4, 4, 10) };
+    expect(reconcile(ours, sent, base)).toEqual({ ...nothing, remote: ours });
+    expect(reconcile(ours, foreign, base)).toEqual({ ...nothing, remote: ours, lost: foreign });
+  });
+
+  test("spóźniona decyzja o tym samym numerze ustępuje tej, która była w sieci pierwsza, i trafia do kopii", () => {
+    const [ours, late] = [save(1, 4, 0, 4, 10), save(1, 4, 0, 4, 11)];
+    const merge = reconcile(ours, late, mark(1, 4, 4, 10));
+    expect(read(merge.local)).toEqual(mark(1, 5, 4));
+    expect(merge).toMatchObject({ remote: merge.local, lost: late });
+  });
+
+  test("zapis, w którym starsza wersja gry zgubiła chwilę decyzji, to nie konflikt", () => {
+    const [ours, stripped] = [save(1, 4, 0, 4, 10), save(1, 4, 5 * MINUTE)];
+    expect(reconcile(ours, stripped, mark(1, 4, 4, 10))).toEqual({ ...nothing, local: stripped });
   });
 
   test("przypadkowa nowa gra ustępuje istniejącej, nawet gdy ma więcej decyzji", () => {

@@ -5,9 +5,8 @@ import { BUILDING_TYPES, RESOURCES, type BuildingType, type GameState, type Reso
 /**
  * Miejsce na jeden zapis gry. Każda metoda może rzucić wyjątkiem, gdy magazyn nie działa.
  *
- * Metody są synchroniczne, bo akcja gracza od razu zwraca wynik. Zapis online zmieści się za tą
- * granicą jako lokalna kopia: wczytana przed startem gry, wysyłana w tle po `write`,
- * a nowszy zapis z innego urządzenia zgłaszana przez `onChange`.
+ * Metody są synchroniczne, bo akcja gracza od razu zwraca wynik. Zapis online działa za tą samą
+ * granicą: `sync.ts` wysyła go w tle po `write`, a nowszy z innego urządzenia zgłasza przez `onChange`.
  */
 export interface SaveStore {
   read(): string | null;
@@ -25,6 +24,11 @@ export interface Save {
   revision: number;
   /** Ile decyzji podjął gracz. W odróżnieniu od rewizji nie rośnie od samego raportu. */
   decisions: number;
+  /**
+   * Zegar urządzenia przy ostatniej decyzji, a przed pierwszą przy rozpoczęciu gry. 0: nieznany. Dwa urządzenia
+   * mogą naraz dojść do tej samej rewizji różnymi decyzjami i tylko po tym widać, że to nie ten sam zapis.
+   */
+  decidedAt: number;
   session: Session;
   /** Niezamknięty raport, żeby przetrwał odświeżenie strony. */
   report: Report | null;
@@ -84,6 +88,8 @@ export function decodeSave(text: string): Loaded {
   // Starsze zapisy znały tylko rewizję, która liczyła też raporty.
   const decisions = isInt(raw.decisions) ? raw.decisions : revision;
 
+  const decidedAt = isInt(raw.decidedAt) ? raw.decidedAt : 0;
+
   let state = session.state;
   if (!isInt(state.version)) return corrupted;
   if (state.version > STATE_VERSION) return { kind: "newerVersion" };
@@ -97,7 +103,14 @@ export function decodeSave(text: string): Loaded {
   return {
     kind: "ok",
     // Zepsuty raport to nie powód, żeby odrzucić całą grę.
-    save: { startedAt, revision, decisions, session: { wallTime: session.wallTime, state }, report: isReport(report) ? report : null },
+    save: {
+      startedAt,
+      revision,
+      decisions,
+      decidedAt,
+      session: { wallTime: session.wallTime, state },
+      report: isReport(report) ? report : null,
+    },
   };
 }
 
