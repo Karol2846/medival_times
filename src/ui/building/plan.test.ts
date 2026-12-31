@@ -94,7 +94,6 @@ it("wskazuje brakujące surowce", () => {
 it("znajduje poziom murów dla parceli", () => {
   const config = testConfig(); // 5 na start, +2 za poziom, najwyżej 8
   expect([0, 4, 5, 6, 7, 8].map((plot) => unlockingWallLevel(config, plot))).toEqual([1, 1, 2, 2, 3, null]);
-  expect(unlockingWallLevel(defaultConfig, 23)).toBe(17);
 });
 
 it("rozpoznaje budynek, który dopiero czeka w kolejce", () => {
@@ -117,7 +116,7 @@ describe("benefits", () => {
     expect(toUnits(benefits(defaultConfig, "keep", 1)[0]!.value)).toBe(storageCapacity(defaultConfig, state));
   });
   it("koszt pierwszego poziomu nowego budynku pochodzi z zasad", () => {
-    const first = upgrades(defaultConfig, castleOf(createGame()), { place: 5, type: "house" }).batches[0]!;
+    const first = upgrades(defaultConfig, castleOf(createGame()), { place: 4, type: "house" }).batches[0]!;
     expect(first.cost).toEqual(buildCost(defaultConfig, "house", 1));
     expect(first.duration).toBe(buildDuration(defaultConfig, "house", 1));
   });

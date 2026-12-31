@@ -1,5 +1,5 @@
 import type { GameController, GameView } from "../../app/types";
-import { findCastle, levelAt, parallelBuilds } from "../../game/rules";
+import { cancelRefund, findCastle, levelAt, parallelBuilds } from "../../game/rules";
 import { RESOURCES, type Castle, type Construction, type QueueItem } from "../../game/types";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
@@ -165,8 +165,9 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
   function askInterrupt(construction: Construction, button: HTMLElement): void {
     const { view } = controller;
     const { dropped, started } = planRemoval(view.state, view.castleId, [construction.id], view.config);
-    const refund = listAmounts(construction.paid);
-    const text = `Przerwać budowę? Wróci 100% kosztu${refund ? `: ${refund}` : ""}.${alsoDropped(dropped.length)}${started.length > 0 ? ` Od razu ruszy: ${listBuilds(started)}.` : ""}`;
+    const refund = listAmounts(cancelRefund(view.config, construction));
+    const share = Math.round(view.config.cancelRefundShare * 100);
+    const text = `Przerwać budowę? Wróci ${share}% kosztu${refund ? `: ${refund}` : ""}.${alsoDropped(dropped.length)}${started.length > 0 ? ` Od razu ruszy: ${listBuilds(started)}.` : ""}`;
     ask({ kind: "construction", key: construction.id, ids: [construction.id], text }, button);
   }
 
@@ -200,7 +201,8 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
     if (!result.ok) notify(ACTION_ERRORS[result.error]);
     else {
       const list = listBuilds(describe(items, before));
-      const main = kind === "queue" ? `Usunięto: ${list}.` : `Przerwano: ${list}. Cały koszt wrócił.`;
+      const share = Math.round(before.config.cancelRefundShare * 100);
+      const main = kind === "queue" ? `Usunięto: ${list}.` : `Przerwano: ${list}. Wróciło ${share}% kosztu.`;
       const { dropped } = result;
       notify(dropped.length > 0 ? `${main} Razem z tym wypadło z kolejki: ${listBuilds(describe(dropped, before))}.` : main);
     }

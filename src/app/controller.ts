@@ -149,7 +149,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     const { state } = session;
     const castleId = currentCastleId();
     if (forecastAt === null || state.time - forecastAt >= FORECAST_INTERVAL) {
-      const wait = timeToHunger(state, undefined, config);
+      const wait = timeToHunger(state, config);
       hungerAt = wait === null ? null : state.time + wait;
       plan = planBuilds(state, castleId, config);
       forecastAt = state.time;

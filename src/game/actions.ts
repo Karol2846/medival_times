@@ -3,6 +3,7 @@ import { settle } from "./engine";
 import {
   buildingAt,
   buildProblem,
+  cancelRefund,
   demolishProblem,
   demolitionDuration,
   demolitionRefund,
@@ -71,7 +72,7 @@ export const queueProblem = (config: GameConfig, castle: Castle, queue: QueueIte
   keepFeasible(config, castle, queue).problem;
 
 /**
- * Usuwa pozycje z kolejki albo przerywa trwające budowy (zwraca 100% kosztu) i burzenia, naraz.
+ * Usuwa pozycje z kolejki albo przerywa trwające budowy (ze zwrotem kosztu) i burzenia, naraz.
  * Pomija id, których już nie ma. W `dropped` są tylko pozycje spoza `itemIds`.
  */
 export function cancel(
@@ -85,7 +86,8 @@ export function cancel(
     if ([...castle.constructions, ...castle.demolitions, ...castle.queue].every(stays)) return "unknownItem";
     for (const construction of castle.constructions) {
       if (stays(construction)) continue;
-      for (const r of RESOURCES) next.resources[r] += construction.paid[r];
+      const refund = cancelRefund(config, construction);
+      for (const r of RESOURCES) next.resources[r] += refund[r];
     }
     castle.constructions = castle.constructions.filter(stays);
     castle.demolitions = castle.demolitions.filter(stays);

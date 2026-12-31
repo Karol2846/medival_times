@@ -109,6 +109,13 @@ describe("przerywanie i anulowanie", () => {
     expect(castleOf(result.state).constructions).toEqual(castleOf(state).constructions);
   });
 
+  test("część kosztu, która wraca, pochodzi z configu", () => {
+    const half = testConfig((c) => (c.cancelRefundShare = 0.5));
+    const state = build(createGame(half), half, [4, "farm"]);
+    const { resources } = unwrap(cancel(state, 1, [castleOf(state).constructions[0]!.id], half)).state;
+    expect(resources.wood).toBe(toUnits(95));
+  });
+
   test("usuwa kilka pozycji naraz, a w dropped podaje tylko te, o które nikt nie prosił", () => {
     const state = build(createGame(config), config, ["keep", "keep"], [2, "farm"], ["walls", "walls"], [4, "house"]);
     const [keep] = castleOf(state).constructions;

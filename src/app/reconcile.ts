@@ -1,4 +1,4 @@
-import { MINUTE } from "../game/units";
+import { defaultConfig } from "../game/config";
 import { decodeSave, type Loaded, type Save } from "./save";
 
 /** Wskazuje konkretną decyzję gracza w konkretnej grze. Sam upływ czasu go nie zmienia. */
@@ -31,9 +31,9 @@ export const sameMark = (a: Id | null, b: Id | null): boolean =>
 /**
  * Sam upływ czasu da się doliczyć na każdym urządzeniu. Wysyłamy go rzadko, żeby drugie urządzenie
  * nie brało czasu spędzonego w grze za nieobecność, a dwa otwarte ekrany nie pisały na zmianę.
- * Musi być krótszy od `config.reportAfter`.
+ * Musi być krótszy od nieobecności, po której gracz dostaje raport.
  */
-export const TIME_PUSH_INTERVAL = 4 * MINUTE;
+export const TIME_PUSH_INTERVAL = 0.8 * defaultConfig.reportAfter;
 
 const KEEP: Merge = { local: null, remote: null, lost: null };
 
