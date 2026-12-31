@@ -58,6 +58,10 @@ Trwające stawianie albo ulepszanie budynku, już opłacone.
 Liczba budów, które mogą trwać jednocześnie w jednym zamku.
 _Unikaj_: budowniczowie
 
+**Burzenie** (`Demolition`):
+Trwające usuwanie całego budynku z parceli. To nie budowa i nie pozycja kolejki.
+_Unikaj_: rozbiórka, sprzedaż
+
 ## Ludność
 
 **Mieszkańcy** (`population`):

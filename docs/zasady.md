@@ -13,8 +13,17 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
   - ✅ Podstawowe to wszystkie siedem z MVP. Zaawansowane odblokuje poziom Zamku.
 - ✅ Może stać kilka takich samych budynków, poza Zamkiem i murami.
 - ✅ Poziom budynku nie przekracza poziomu Zamku. Najwyższy poziom to 30, a murów 17.
-- ✅ Ulepszany budynek działa w tym czasie na starym poziomie.
-- 🟡 Budynków nie da się burzyć.
+- 🟡 Ulepszany budynek działa w tym czasie na starym poziomie.
+- ✅ Budynki da się **burzyć**: trwa to krótko i zwraca część kosztu.
+  - 🟡 Wraca 50% kosztu wszystkich poziomów, po zakończeniu, nawet ponad pojemność. Kwotę ustala start burzenia. Powód: zmiana balansu nie rusza trwającego burzenia.
+  - 🟡 Trwa 10% czasu budowy obecnego poziomu.
+  - 🟡 Znika cały budynek, a nie jeden poziom, i parcela jest wolna.
+  - 🟡 Rusza od razu, poza kolejką i równoległymi budowami. Powód: decyzja o burzeniu nie powinna czekać za budowami.
+  - 🟡 Do końca burzenia budynek działa, a przerwanie nic nie kosztuje. Powód: nic nie zostało jeszcze zwrócone.
+  - 🟡 Nie da się zburzyć Zamku, murów ani ostatniej chaty drwala, kamieniarza, farmy i domu. Budynek w trakcie burzenia nie liczy się jako pozostały. Powód: gra mogłaby utknąć bez surowców.
+  - 🟡 Ulepszanego budynku nie da się zburzyć, najpierw trzeba przerwać budowę.
+  - 🟡 Start burzenia usuwa z kolejki dalsze poziomy tego budynku. Nowy budynek można na tej parceli zaplanować od razu, a przerwanie burzenia usuwa pozycje, które przez to są niemożliwe.
+  - 🟡 Po zburzeniu domu mieszkańcy ponad nowy limit od razu odchodzą. Powód: inaczej płaciliby podatki bez domów.
 
 ## Parcele
 - ✅ Budynki stoją na wyznaczonych miejscach, a nie na dowolnej siatce.
