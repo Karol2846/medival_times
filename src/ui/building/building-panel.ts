@@ -1,14 +1,16 @@
 import type { GameController, GameView } from "../../app/types";
-import { buildProblem, levelAt, findCastle } from "../../game/rules";
-import { RESOURCES, type Amounts, type BuildingType, type Castle, type Place } from "../../game/types";
+import { buildProblem, findCastle, levelAt, plannedCastle } from "../../game/rules";
+import { RESOURCES, type Amounts, type BuildingType, type Castle, type Demolition, type Place } from "../../game/types";
 import { toItems } from "../../game/units";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
 import { formatDuration, formatNumber, formatShort, plural } from "../format";
 import { el, iconSvg, setHtml } from "../dom";
+import { sentence } from "../queue/labels";
 import { ACTION_ERRORS, BUILDING_NAMES } from "../texts";
 import "./building-panel.css";
-import { benefits, missingResources, offers, plannedCastle, typeAt, unlockingWallLevel, upgrades } from "./plan";
+import { createDemolition } from "./demolition";
+import { benefits, missingResources, offers, typeAt, unlockingWallLevel, upgrades } from "./plan";
 
 type PlotBuilding = Exclude<BuildingType, "keep" | "walls">;
 
@@ -55,7 +57,8 @@ export function createBuildingPanel(
   const choiceList = el("div", "panel-choices");
   const note = el("p", "panel-note");
   note.id = "building-panel-note";
-  root.append(head, status, table, offerList, choiceList, note);
+  const demolition = createDemolition(controller, notify, () => render(controller.view));
+  root.append(head, status, demolition.interrupt, table, offerList, choiceList, note, demolition.el);
 
   let place: Place | null = null;
   let opener: Element | null = null;
@@ -132,6 +135,8 @@ export function createBuildingPanel(
     if (type !== null) renderBuilding(view, castle, place, type, levelAt(planned, place));
     else renderPlot(view, castle, planned, place as number);
 
+    demolition.update(view, place);
+
     // Przycisk z focusem mógł zniknąć albo się wyłączyć, a wtedy klawiatura wraca na początek strony.
     if (focused instanceof HTMLButtonElement && root.contains(focused)) {
       if (focused.disabled || focused.offsetParent === null) title.focus({ preventScroll: true });
@@ -141,7 +146,9 @@ export function createBuildingPanel(
   function renderBuilding(view: GameView, castle: Castle, at: Place, type: BuildingType, plannedLevel: number): void {
     const { config, state, plan } = view;
     choiceList.hidden = true;
-    const level = levelAt(castle, at);
+    const demolished = castle.demolitions.find((d) => d.place === at);
+    // Stary budynek zniknie, zanim ruszy ten z kolejki.
+    const level = demolished ? 0 : levelAt(castle, at);
     const { batches, limit, blocked } = upgrades(config, castle, { place: at, type });
     const next = batches[0] ?? blocked;
 
@@ -150,7 +157,7 @@ export function createBuildingPanel(
     const plotName = typeof at === "number" ? ` · parcela ${at + 1}` : "";
     setHtml(subtitle, (level > 0 ? `Poziom ${level}` : "Jeszcze nie stoi") + plotName);
 
-    const lines: string[] = [];
+    const lines: string[] = demolished ? [demolitionLine(demolished, state.time)] : [];
     const construction = castle.constructions.find((c) => c.place === at);
     if (construction) {
       const left = formatDuration(construction.endsAt - state.time);
@@ -209,11 +216,16 @@ export function createBuildingPanel(
     setHtml(picture, "");
     setHtml(title, `Parcela ${plot + 1}`);
     setHtml(status, "");
+    const demolished = castle.demolitions.find((d) => d.place === plot);
     const wallLevel = unlockingWallLevel(config, plot);
-    const locked = wallLevel === null || levelAt(castle, "walls") < wallLevel;
+    const locked = !demolished && (wallLevel === null || levelAt(castle, "walls") < wallLevel);
     const problem = buildProblem(config, planned, { place: plot, type: CHOICES[0]![0] });
-    setHtml(subtitle, locked ? "Zamknięta" : "Pusta, wybierz budynek");
+    setHtml(subtitle, demolished ? "Trwa burzenie, wybierz nowy budynek" : locked ? "Zamknięta" : "Pusta, wybierz budynek");
 
+    if (demolished) {
+      setHtml(picture, pictureOf(demolished.type, demolished.level));
+      setHtml(status, `<div>${demolitionLine(demolished, state.time)} Nowy budynek poczeka w kolejce.</div>`);
+    }
     if (locked) {
       const now = levelAt(castle, "walls");
       const inPlan = levelAt(planned, "walls");
@@ -250,6 +262,7 @@ export function createBuildingPanel(
     if (place === null) return;
     const hadFocus = root.contains(document.activeElement) || document.activeElement === document.body;
     place = null;
+    demolition.reset();
     root.hidden = true;
     if (hadFocus && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
     opener = null;
@@ -266,6 +279,7 @@ export function createBuildingPanel(
     open(next) {
       if (!root.contains(document.activeElement)) opener = document.activeElement;
       place = next;
+      demolition.reset();
       root.hidden = false;
       render(controller.view);
       root.scrollTop = 0;
@@ -274,5 +288,9 @@ export function createBuildingPanel(
     close,
   };
 }
+
+const demolitionLine = ({ type, level, endsAt }: Demolition, now: number): string =>
+  sentence(`Trwa burzenie: ${BUILDING_NAMES[type]}, poziom ${level}, jeszcze ${formatDuration(endsAt - now)}`) +
+  " Do końca budynek działa.";
 
 const castleOf = (view: GameView): Castle => findCastle(view.state, view.castleId)!;

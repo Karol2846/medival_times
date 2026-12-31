@@ -84,6 +84,17 @@ function renderReport(art: SceneArt, report: Report, now: number): HTMLElement[]
     parts.push(section(`Ukończone budowy: ${summary.finishedCount}`, list));
   }
 
+  if (summary.demolished.length > 0) {
+    const list = el("ul", "report-list");
+    for (const { type, place, level } of summary.demolished) {
+      const picture = createPicture(art);
+      picture.show(type, level);
+      list.append(el("li", "", picture.el, el("span", "num", `${buildingLabel(type, place)}: `, el("span", "report-levels", levelsLabel([level])))));
+    }
+    const note = el("p", "report-note", "Zwrot za burzenie jest już wliczony w surowce, które przybyły.");
+    parts.push(section(`Zburzone budynki: ${summary.demolished.length}`, list, note));
+  }
+
   if (summary.storageFull.length > 0) {
     const list = el("ul", "report-list");
     for (const { resource, when } of summary.storageFull) {

@@ -5,12 +5,13 @@ import { mapAmounts, RESOURCES, type Amounts, type GameEvent, type GameState, ty
 export interface Report {
   /** Długość nieobecności w ms. */
   elapsed: number;
-  /** Przybyło na czysto, już po odjęciu jedzenia, bez kosztów budów. Jednostki wewnętrzne. */
+  /** Przybyło na czysto, już po odjęciu jedzenia i ze zwrotem za burzenie, bez kosztów budów. Jednostki wewnętrzne. */
   gained: Amounts;
   spent: Amounts;
   populationBefore: number;
   populationAfter: number;
   finished: Extract<GameEvent, { kind: "buildFinished" }>[];
+  demolished: Extract<GameEvent, { kind: "demolished" }>[];
   /** Od kiedy magazyn był pełny (czas gry), po jednym wpisie na surowiec, także gdy był pełny już na początku. */
   storageFull: { resource: Resource; time: number }[];
   /** Łączny czas głodu w ms. */
@@ -25,6 +26,7 @@ export function createReport(
 ): Report {
   const spent = mapAmounts(() => 0);
   const finished: Report["finished"] = [];
+  const demolished: Report["demolished"] = [];
   const capacity = storageCapacity(config, before);
   const rates = netRates(config, before);
   const storageFull: Report["storageFull"] = RESOURCES.filter(
@@ -38,6 +40,8 @@ export function createReport(
       for (const r of RESOURCES) spent[r] += event.paid[r];
     } else if (event.kind === "buildFinished") {
       finished.push(event);
+    } else if (event.kind === "demolished") {
+      demolished.push(event);
     } else if (event.kind === "storageFull") {
       if (!storageFull.some((e) => e.resource === event.resource)) {
         storageFull.push({ resource: event.resource, time: event.time });
@@ -58,6 +62,7 @@ export function createReport(
     populationBefore: totalPopulation(before),
     populationAfter: totalPopulation(after),
     finished,
+    demolished,
     storageFull,
     hungerTime,
   };

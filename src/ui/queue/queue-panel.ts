@@ -3,11 +3,11 @@ import { findCastle, parallelBuilds } from "../../game/rules";
 import { RESOURCES, type Castle, type Construction, type QueueItem } from "../../game/types";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
-import { formatDuration, formatNumber, formatUnits, plural } from "../format";
+import { formatDuration, formatNumber, plural } from "../format";
 import { ACTION_ERRORS, BUILDING_NAMES, RESOURCE_NAMES } from "../texts";
 import { el, icon, setAttr, setText, syncChildren } from "../dom";
 import { groupQueue, lastEnd, levelsOf, type QueueGroup } from "./groups";
-import { buildingLabel, levelsLabel, listBuilds, plotLabel, sentence, type BuiltLevel } from "./labels";
+import { buildingLabel, levelsLabel, listAmounts, listBuilds, plotLabel, sentence, type BuiltLevel } from "./labels";
 import { affectedItems, moveTarget, planMove, planRemoval, type Direction } from "./moves";
 import { createPicture } from "./picture";
 import "./queue.css";
@@ -179,9 +179,7 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
   function askInterrupt(construction: Construction, button: HTMLElement): void {
     const { view } = controller;
     const { dropped, started } = planRemoval(view.state, view.castleId, [construction.id], view.config);
-    const refund = RESOURCES.filter((r) => construction.paid[r] > 0)
-      .map((r) => `${RESOURCE_NAMES[r].toLowerCase()} ${formatUnits(construction.paid[r])}`)
-      .join(", ");
+    const refund = listAmounts(construction.paid);
     const text = `Przerwać budowę? Wróci 100% kosztu${refund ? `: ${refund}` : ""}.${alsoDropped(dropped.length)}${started.length > 0 ? ` Od razu ruszy: ${listBuilds(started)}.` : ""}`;
     ask({ kind: "construction", key: construction.id, ids: [construction.id], text }, button);
   }
@@ -530,6 +528,9 @@ function createStallBox(art: SceneArt) {
       } else if (reason.kind === "samePlace") {
         setText(title, "Następny w kolejce budynek jest właśnie ulepszany.");
         setText(text, `Kolejny poziom musi poczekać.${soon} Możesz dać wyżej inny budynek.`);
+      } else if (reason.kind === "demolition") {
+        setText(title, "Kolejka czeka na koniec burzenia.");
+        setText(text, `Nowy budynek stanie na zwolnionej parceli.${wait ? sentence(` Budowa ruszy za ${wait}`) : ""} Możesz dać wyżej inny budynek.`);
       } else {
         setText(title, reason.problem === "plotLocked" ? "Kolejka czeka na wyższe mury." : "Kolejka czeka na wyższy Zamek.");
         setText(text, `Trwająca budowa odblokuje następną pozycję.${soon} Możesz dać wyżej inny budynek.`);

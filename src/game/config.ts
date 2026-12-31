@@ -30,6 +30,8 @@ export interface GameConfig {
   housing: Curve;
   /** Liczba równoległych budów od danego poziomu Zamku, rosnąco. */
   parallelBuilds: { keepLevel: number; builds: number }[];
+  /** Burzenie: część kosztu wszystkich poziomów, która wraca, i część czasu budowy obecnego poziomu. */
+  demolition: { refundShare: number; durationShare: number };
   /** Parcele: `initial` przy murach na poziomie 1, potem `perWallLevel` za poziom, do `max`. */
   plots: { initial: number; perWallLevel: number; max: number };
   population: {
@@ -97,6 +99,7 @@ export const defaultConfig: GameConfig = {
     { keepLevel: 10, builds: 4 },
     { keepLevel: 15, builds: 5 },
   ],
+  demolition: { refundShare: 0.5, durationShare: 0.1 },
   plots: { initial: 8, perWallLevel: 1, max: 24 },
   population: {
     foodPerHour: 1,

@@ -57,6 +57,13 @@
 .choice > svg { width: 60px; height: 68px; flex: none; }
 .choice-body { flex: 1; min-width: 0; }
 .choice-body small { display: block; font-size: 14px; line-height: 1.3; }
+.panel-demolish { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--line); }
+.panel-demolish .btn-quiet { padding-inline: 0; border-color: transparent; background: none; color: var(--bad); text-decoration: underline; text-underline-offset: 3px; }
+.panel-demolish .demolish-reason { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); }
+.panel-interrupt { margin-bottom: 10px; }
+.demolish-question { display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border: 2px solid var(--bad); border-radius: 10px; background: var(--paper-deep); }
+.panel .demolish-question p { margin: 0; }
+.demolish-question-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (min-width: 900px) {
   .panel {
     position: static;

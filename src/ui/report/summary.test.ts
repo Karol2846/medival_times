@@ -11,6 +11,7 @@ const quiet: Report = {
   populationBefore: 10,
   populationAfter: 10,
   finished: [],
+  demolished: [],
   storageFull: [],
   hungerTime: 0,
 };
@@ -21,9 +22,30 @@ test("spokojna nieobecność nie ma pustych części", () => {
     population: { before: 10, after: 10 },
     finishedCount: 0,
     finished: [],
+    demolished: [],
     storageFull: [],
     hunger: null,
   });
+});
+
+test("poziomy zburzonego i nowego budynku na tej samej parceli się nie mieszają", () => {
+  const event = { castleId: 1, place: 4, time: 0 } as const;
+  const summary = summarize(
+    {
+      ...quiet,
+      finished: [
+        { ...event, kind: "buildFinished", type: "farm", level: 5 },
+        { ...event, kind: "buildFinished", type: "house", level: 1 },
+      ],
+      demolished: [{ ...event, kind: "demolished", type: "farm", level: 5, refund: mapAmounts(() => 0) }],
+    },
+    5 * DAY,
+  );
+  expect(summary.finished).toEqual([
+    { type: "farm", place: 4, levels: [5] },
+    { type: "house", place: 4, levels: [1] },
+  ]);
+  expect(summary.demolished).toEqual([{ type: "farm", place: 4, level: 5 }]);
 });
 
 test("pokazuje zmiany surowców, magazyny i głód", () => {

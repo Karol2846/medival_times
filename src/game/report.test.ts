@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { advance, createGame } from "./engine";
 import { createReport } from "./report";
-import { castleOf, linear, prng, queued, testConfig } from "./testing";
+import { castleOf, demolishAll, linear, prng, queued, testConfig } from "./testing";
 import { RESOURCES } from "./types";
 import { DAY, HOUR, toUnits } from "./units";
 
@@ -21,6 +21,30 @@ test.each([1, 2, 3, 4, 5, 6])("bilans raportu zgadza się ze stanem, seed %i", (
   expect(report.finished).toHaveLength(levels(outcome.state) - levels(before));
   expect(report.populationBefore).toBe(castleOf(before).population);
   expect(report.populationAfter).toBe(castleOf(outcome.state).population);
+});
+
+test.each([1, 2, 3, 4])("bilans zgadza się także z burzeniem, seed %i", (seed) => {
+  const config = testConfig();
+  const before = demolishAll(advance(queued(config, seed, 80), 20 * DAY, config).state, config);
+  const { demolitions } = castleOf(before);
+  expect(demolitions.length).toBeGreaterThan(0);
+  const outcome = advance(before, before.time + 7 * DAY, config);
+  const report = createReport(before, outcome, config);
+  for (const r of RESOURCES) {
+    expect(outcome.state.resources[r] - before.resources[r]).toBe(report.gained[r] - report.spent[r]);
+  }
+  const summary = (d: { place: unknown; type: string; level: number }) => `${d.place} ${d.type} ${d.level}`;
+  expect(report.demolished.map(summary).sort()).toEqual(demolitions.map(summary).sort());
+});
+
+test("magazyny zapełnione przez zburzenie magazynu trafiają do raportu", () => {
+  const config = testConfig((c) => {
+    c.start.buildings.push({ place: 4, type: "storehouse", level: 1 });
+    c.start.resources = { wood: 1500, stone: 100, food: 100, gold: 100 };
+  });
+  const before = demolishAll(createGame(config), config);
+  const { storageFull } = createReport(before, advance(before, HOUR, config), config);
+  expect(storageFull).toEqual([{ resource: "wood", time: HOUR / 10 }]);
 });
 
 test("przyrost to dokładnie produkcja, gdy nic się nie dzieje", () => {

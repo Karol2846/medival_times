@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { enqueue } from "../../game/actions";
+import { demolish, enqueue } from "../../game/actions";
 import { createGame } from "../../game/engine";
 import { castleOf, setLevel, testConfig, unwrap } from "../../game/testing";
 import type { BuildingType, Place } from "../../game/types";
@@ -39,4 +39,13 @@ test("rozpoznaje ulepszany budynek i niespełniony warunek mimo wolnego miejsca"
   expect(reason(config, [2, "farm"], [2, "farm"])).toEqual({ kind: "samePlace" });
   setLevel(config, 2, 3);
   expect(reason(config, ["keep", "keep"], [2, "farm"])).toEqual({ kind: "requirement", problem: "keepTooLow" });
+});
+
+test("nowy budynek czeka na koniec burzenia", () => {
+  const config = testConfig((c) => c.start.buildings.push({ place: 4, type: "farm", level: 1 }));
+  for (const type of ["house", "farm"] as const) {
+    const razing = unwrap(demolish(createGame(config), 1, 4, config)).state;
+    const { state } = unwrap(enqueue(razing, 1, 4, type, config));
+    expect(stallReason(config, state, castleOf(state))).toEqual({ kind: "demolition" });
+  }
 });

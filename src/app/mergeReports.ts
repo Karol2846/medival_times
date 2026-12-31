@@ -14,6 +14,7 @@ export function mergeReports(first: Report, second: Report): Report {
     populationBefore: first.populationBefore,
     populationAfter: second.populationAfter,
     finished: [...first.finished, ...second.finished],
+    demolished: [...first.demolished, ...second.demolished],
     storageFull: [...first.storageFull, ...second.storageFull.filter((e) => !known.has(e.resource))],
     hungerTime: first.hungerTime + second.hungerTime,
   };

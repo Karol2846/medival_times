@@ -47,6 +47,8 @@ export interface GameController {
   enqueue(place: Place, type: BuildingType, count: number): ActionFeedback;
   /** Wszystkie pozycje kolejki w nowej kolejności. */
   reorderQueue(itemIds: readonly number[]): ActionFeedback;
+  /** Zaczyna burzyć budynek w tym miejscu. Przerywa to `cancel` z id burzenia. */
+  demolish(place: Place): ActionFeedback;
   cancel(itemId: number): ActionFeedback;
   dismissReport(): void;
   /** Zastępuje grę wcześniejszą kopią zapisu. false: tekst nie jest zdrowym zapisem. */

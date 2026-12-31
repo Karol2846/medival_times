@@ -25,6 +25,11 @@ export const ACTION_ERRORS: Record<ActionError, string> = {
   plotOccupied: "Na tej parceli stoi już inny budynek.",
   maxLevel: "To już najwyższy poziom.",
   keepTooLow: "Najpierw podnieś poziom Zamku.",
+  nothingToDemolish: "Nie ma tu już czego burzyć.",
+  permanent: "Zamku i murów nie da się zburzyć.",
+  alreadyDemolishing: "Ten budynek jest już burzony.",
+  beingUpgraded: "Nie można zburzyć budynku w trakcie ulepszania. Najpierw przerwij jego budowę.",
+  lastOfType: "Tego budynku nie można zburzyć, bo to ostatni taki. Bez niego zabrakłoby surowców.",
   unknownCastle: "Nie ma takiego zamku.",
   unknownItem: "Tej budowy nie ma już w kolejce.",
 };

@@ -7,6 +7,8 @@ export type StallReason =
   | { kind: "parallelBuilds" }
   /** Pierwsza pozycja to budynek, który jest właśnie ulepszany. */
   | { kind: "samePlace" }
+  /** Pierwsza pozycja ma stanąć na parceli, na której trwa jeszcze burzenie. */
+  | { kind: "demolition" }
   /** Pierwsza pozycja czeka, aż trwająca budowa spełni jej warunek, np. wyższy Zamek. */
   | { kind: "requirement"; problem: BuildProblem }
   /** Braki w sztukach, zaokrąglone w górę. */
@@ -18,6 +20,7 @@ export function stallReason(config: GameConfig, state: GameState, castle: Castle
   if (!item) return null;
   if (castle.constructions.length >= parallelBuilds(config, castle)) return { kind: "parallelBuilds" };
   if (castle.constructions.some((c) => c.place === item.place)) return { kind: "samePlace" };
+  if (castle.demolitions.some((d) => d.place === item.place)) return { kind: "demolition" };
   const problem = buildProblem(config, castle, item);
   if (problem) return { kind: "requirement", problem };
   const cost = buildCost(config, item.type, levelAt(castle, item.place) + 1);

@@ -6,6 +6,7 @@ import {
   curveAt,
   levelAt,
   parallelBuilds,
+  plannedCastle,
   plotCount,
   raiseBuilding,
   type BuildProblem,
@@ -20,13 +21,6 @@ import {
   type Place,
   type Resource,
 } from "../../game/types";
-
-/** Zamek po ukończeniu trwających budów i całej kolejki. */
-export function plannedCastle(castle: Castle): Castle {
-  const plan = structuredClone(castle);
-  for (const item of [...castle.constructions, ...castle.queue]) raiseBuilding(plan, item);
-  return plan;
-}
 
 /** Kilka kolejnych poziomów jednego budynku, dodawanych naraz. */
 export interface Batch {
@@ -119,6 +113,7 @@ const keepOnly = (level: number): Castle => ({
   id: 0,
   buildings: [{ place: "keep", type: "keep", level }],
   constructions: [],
+  demolitions: [],
   queue: [],
   population: 0,
   populationChange: null,

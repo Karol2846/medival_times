@@ -11,6 +11,7 @@ import {
   populationLimit,
   populationTarget,
   raiseBuilding,
+  removeBuilding,
   storageCapacity,
 } from "./rules";
 import { mapAmounts, RESOURCES, type Amounts, type Castle, type GameEvent, type GameState, type Outcome } from "./types";
@@ -19,7 +20,7 @@ import { toUnits } from "./units";
 export function createGame(config: GameConfig = defaultConfig): GameState {
   const { resources, population, buildings } = config.start;
   const state: GameState = {
-    version: 1,
+    version: 2,
     time: 0,
     nextId: 2,
     resources: mapAmounts((r) => toUnits(resources[r])),
@@ -29,6 +30,7 @@ export function createGame(config: GameConfig = defaultConfig): GameState {
         id: 1,
         buildings: structuredClone(buildings),
         constructions: [],
+        demolitions: [],
         queue: [],
         population,
         populationChange: null,
@@ -61,6 +63,7 @@ export function advance(state: GameState, to: number, config: GameConfig = defau
  */
 export function settle(config: GameConfig, state: GameState, events: GameEvent[]): void {
   for (const castle of state.castles) finishConstructions(state, castle, events);
+  finishDemolitions(config, state, events);
   for (const castle of state.castles) changePopulation(config, state, castle);
   for (const castle of state.castles) startConstructions(config, state, castle, events);
 
@@ -81,6 +84,33 @@ function finishConstructions(state: GameState, castle: Castle, events: GameEvent
   for (const { place, type, level } of done) {
     raiseBuilding(castle, { place, type });
     events.push({ kind: "buildFinished", time: state.time, castleId: castle.id, type, place, level });
+  }
+}
+
+function finishDemolitions(config: GameConfig, state: GameState, events: GameEvent[]): void {
+  if (!state.castles.some((castle) => castle.demolitions.some((d) => d.endsAt <= state.time))) return;
+  const capacityBefore = storageCapacity(config, state);
+  const before = { ...state.resources };
+  for (const castle of state.castles) {
+    const done = castle.demolitions
+      .filter((d) => d.endsAt <= state.time)
+      .sort((a, b) => a.endsAt - b.endsAt || a.id - b.id);
+    castle.demolitions = castle.demolitions.filter((d) => d.endsAt > state.time);
+    for (const { place, type, level, refund } of done) {
+      removeBuilding(castle, place);
+      for (const r of RESOURCES) state.resources[r] += refund[r];
+      // Bez domu nie ma gdzie mieszkać, a ludzie ponad limit płaciliby podatki w nieskończoność.
+      if (type === "house") castle.population = Math.min(castle.population, populationLimit(config, castle));
+      events.push({ kind: "demolished", time: state.time, castleId: castle.id, type, place, level, refund: { ...refund } });
+    }
+  }
+  // Zwrot albo zburzony magazyn może zapełnić magazyny skokiem, którego `flow` nie zobaczy.
+  const capacity = storageCapacity(config, state);
+  const rates = netRates(config, state);
+  for (const resource of RESOURCES) {
+    if (rates[resource] > 0 && before[resource] < capacityBefore && state.resources[resource] >= capacity) {
+      events.push({ kind: "storageFull", time: state.time, resource });
+    }
   }
 }
 
@@ -114,7 +144,7 @@ function schedulePopulationChange(config: GameConfig, state: GameState, castle: 
 function readyItem(config: GameConfig, castle: Castle) {
   const item = castle.queue[0];
   if (!item || castle.constructions.length >= parallelBuilds(config, castle)) return null;
-  if (castle.constructions.some((c) => c.place === item.place)) return null;
+  if ([...castle.constructions, ...castle.demolitions].some((c) => c.place === item.place)) return null;
   if (buildProblem(config, castle, item)) return null;
   const level = levelAt(castle, item.place) + 1;
   return { item, level, cost: buildCost(config, item.type, level) };
@@ -154,7 +184,7 @@ function nextEventTime(config: GameConfig, state: GameState): number {
   let next = Infinity;
 
   for (const castle of state.castles) {
-    for (const c of castle.constructions) next = Math.min(next, c.endsAt);
+    for (const { endsAt } of [...castle.constructions, ...castle.demolitions]) next = Math.min(next, endsAt);
     if (castle.populationChange) next = Math.min(next, castle.populationChange.at);
     const ready = readyItem(config, castle);
     if (ready) next = Math.min(next, state.time + timeToAfford(state.resources, ready.cost, rates, capacity));
@@ -194,7 +224,7 @@ function flow(config: GameConfig, state: GameState, to: number, events: GameEven
     if (rate < 0) {
       state.resources[resource] = Math.max(0, have + rate * elapsed);
     } else if (rate > 0 && have < capacity) {
-      // Zwrot za przerwaną budowę może przekroczyć pojemność: wtedy nic nie przepada, produkcja stoi.
+      // Zwrot za budowę albo burzenie może przekroczyć pojemność: wtedy nic nie przepada, produkcja stoi.
       state.resources[resource] = Math.min(capacity, have + rate * elapsed);
       const wait = Math.ceil((capacity - have) / rate);
       if (wait <= elapsed) full.push({ kind: "storageFull", time: state.time + wait, resource });

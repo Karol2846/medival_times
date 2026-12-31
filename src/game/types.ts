@@ -43,12 +43,25 @@ export interface Construction extends QueueItem {
   paid: Amounts;
 }
 
+/** Trwające burzenie. Do jego końca budynek stoi i działa. */
+export interface Demolition extends BuildTarget {
+  /** Z tej samej puli co pozycje kolejki i budowy. */
+  id: number;
+  /** Poziom burzonego budynku. */
+  level: number;
+  startedAt: number;
+  endsAt: number;
+  /** Ile wróci po zakończeniu, ustalone przy starcie, żeby zmiana balansu tego nie ruszyła. */
+  refund: Amounts;
+}
+
 export type PopulationTrend = "growing" | "shrinking";
 
 export interface Castle {
   id: number;
   buildings: Building[];
   constructions: Construction[];
+  demolitions: Demolition[];
   queue: QueueItem[];
   population: number;
   /** Najbliższa zmiana liczby mieszkańców; null, gdy liczba jest stabilna. */
@@ -56,7 +69,7 @@ export interface Castle {
 }
 
 export interface GameState {
-  version: 1;
+  version: 2;
   /** Czas gry w ms od jej początku, niezależny od zegara urządzenia. */
   time: number;
   nextId: number;
@@ -69,6 +82,7 @@ export interface GameState {
 export type GameEvent = { time: number } & (
   | { kind: "buildStarted"; castleId: number; type: BuildingType; place: Place; level: number; paid: Amounts }
   | { kind: "buildFinished"; castleId: number; type: BuildingType; place: Place; level: number }
+  | { kind: "demolished"; castleId: number; type: BuildingType; place: Place; level: number; refund: Amounts }
   | { kind: "storageFull"; resource: Resource }
   | { kind: "hungerStarted" }
   | { kind: "hungerEnded" }

@@ -7,6 +7,7 @@ import {
   advanceInSteps,
   castleOf,
   deepFreeze,
+  demolishAll,
   fillQueue,
   linear,
   prng,
@@ -50,6 +51,16 @@ function twoCastles(config: GameConfig): GameState {
 }
 
 const plain = testConfig();
+const crowdedPlots = testConfig((c) => {
+  setLevel(c, "keep", 3);
+  c.start.population = 40;
+  c.start.buildings.push(
+    { place: 4, type: "house", level: 3 },
+    { place: 5, type: "farm", level: 3 },
+    { place: 6, type: "storehouse", level: 2 },
+  );
+  c.plots.initial = 8;
+});
 const scenarios: Scenario[] = [
   {
     name: "długa kolejka czekająca na surowce",
@@ -108,6 +119,17 @@ const scenarios: Scenario[] = [
       expect(new Set(events.flatMap((e) => (e.kind === "buildFinished" ? [e.castleId] : [])))).toEqual(
         new Set([1, 2]),
       ),
+  },
+  {
+    name: "burzenie z odbudową na tych samych parcelach",
+    config: crowdedPlots,
+    state: fillQueue(demolishAll(createGame(crowdedPlots), crowdedPlots), crowdedPlots, prng(8), 60),
+    check: ({ state, events }, start) => {
+      expect(castleOf(start).demolitions.length).toBe(3);
+      expect(events.filter((e) => e.kind === "demolished")).toHaveLength(3);
+      const rebuilt = castleOf(start).demolitions.filter(({ place }) => castleOf(state).buildings.some((b) => b.place === place));
+      expect(rebuilt.length).toBeGreaterThan(0);
+    },
   },
   {
     name: "prawdziwy config gry",
@@ -213,6 +235,28 @@ function naive(config: GameConfig, start: GameState, until: number): Outcome {
       events.push({ kind: "buildFinished", time: t, castleId: 1, type: c.type, place: c.place, level: c.level });
     }
 
+    const razed = castle.demolitions.filter((x) => x.endsAt === t).sort((a, b) => a.id - b.id);
+    if (razed.length > 0) {
+      const room = () => toUnits(total("keep", config.storage.keep) + total("storehouse", config.storage.storehouse));
+      const notFull = RESOURCES.filter((r) => state.resources[r] < room());
+      for (const d of razed) {
+        castle.buildings = castle.buildings.filter((b) => b.place !== d.place);
+        castle.demolitions = castle.demolitions.filter((x) => x !== d);
+        for (const r of RESOURCES) state.resources[r] += d.refund[r];
+        castle.population = Math.min(castle.population, Math.max(total("house", config.housing), d.type === "house" ? 0 : Infinity));
+        events.push({ kind: "demolished", time: t, castleId: 1, type: d.type, place: d.place, level: d.level, refund: d.refund });
+      }
+      for (const r of notFull) {
+        const produces = {
+          wood: total("woodcutter", config.production.woodcutter) > 0,
+          stone: total("quarry", config.production.quarry) > 0,
+          food: total("farm", config.production.farm) > castle.population * pop.foodPerHour,
+          gold: castle.population > 0,
+        }[r];
+        if (produces && state.resources[r] >= room()) events.push({ kind: "storageFull", time: t, resource: r });
+      }
+    }
+
     if (trend && t === since + interval(trend)) {
       if (direction() === trend) {
         const limit = total("house", config.housing);
@@ -235,6 +279,7 @@ function naive(config: GameConfig, start: GameState, until: number): Outcome {
       );
       if (castle.constructions.length >= slots) break;
       if (castle.constructions.some((c) => c.place === place)) break;
+      if (castle.demolitions.some((d) => d.place === place)) break;
       if (item.type !== "keep" && next > keep) break;
       if (typeof place === "number" && place >= plots) break;
       const { cost, duration } = config.buildings[item.type];
@@ -302,6 +347,7 @@ function fastConfig(seed: number): GameConfig {
 
 describe("zgodność z naiwną symulacją co 1 ms", () => {
   const seen = new Set<string>();
+  let evicted = 0;
   test.each(Array.from({ length: 24 }, (_, i) => i + 1))("losowa gra %i", (seed) => {
     const config = fastConfig(seed);
     const start = queued(config, seed, 12 * (seed % 6));
@@ -314,9 +360,22 @@ describe("zgodność z naiwną symulacją co 1 ms", () => {
     expected.events.forEach((e) => seen.add(e.kind));
   });
 
+  test.each(Array.from({ length: 24 }, (_, i) => i + 1))("losowa gra z burzeniem %i", (seed) => {
+    const config = fastConfig(seed);
+    const grown = advance(queued(config, seed, 80), 4_000 + 150 * seed, config).state;
+    const start = fillQueue(demolishAll(grown, config), config, prng(seed), 40);
+    for (const later of [10, 60, 500, 4_000]) {
+      const expected = naive(config, start, start.time + later);
+      expect(advance(start, start.time + later, config)).toEqual(expected);
+      expected.events.forEach((e) => seen.add(e.kind));
+      if (later === 10 && castleOf(expected.state).population < castleOf(start).population) evicted += 1;
+    }
+  });
+
   // Bez tego porównanie mogłoby po cichu omijać np. głód.
   test("losowe gry objęły wszystkie rodzaje zdarzeń", () => {
-    expect([...seen].sort()).toEqual(["buildFinished", "buildStarted", "hungerEnded", "hungerStarted", "storageFull"]);
+    expect([...seen].sort()).toEqual(["buildFinished", "buildStarted", "demolished", "hungerEnded", "hungerStarted", "storageFull"]);
+    expect(evicted).toBeGreaterThan(0);
   });
 });
 

@@ -18,6 +18,10 @@ interface Spot {
   layer: Element | null;
 }
 
+/** Kilof na plakietce burzonego budynku: kolor to za mało, żeby odróżnić burzenie od budowy. */
+const PICKAXE =
+  '<svg class="castle-pickaxe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path transform="rotate(40 8 8)" d="M1 5.5q7-6 14 0M8 3v12"/></svg>';
+
 export function createCastleView(
   art: SceneArt,
   config: GameConfig,
@@ -67,9 +71,10 @@ export function createCastleView(
     return { place, button, plate, label, bar, layer };
   });
 
-  function placeArt({ place, type, level, locked, construction }: PlaceStatus): string {
+  function placeArt({ place, type, level, locked, construction, demolition }: PlaceStatus): string {
     let base = locked ? art.lockedPlot() : art.emptyPlot();
     if (level > 0 && type && type !== "walls") base = art.building(type, level);
+    if (demolition) return `<g opacity="0.55">${base}</g>${art.scaffold()}`;
     if (!construction) return base;
     // Nowy budynek prześwituje przez rusztowanie; znak „+” zachęcałby do stawiania na zajętej parceli.
     if (level === 0 && construction.type !== "walls") {
@@ -79,10 +84,11 @@ export function createCastleView(
     return base + (place === "keep" ? `<g transform="scale(1.6)">${art.scaffold()}</g>` : art.scaffold());
   }
 
-  function plateHtml({ level, construction, queued }: PlaceStatus, time: number): string {
+  function plateHtml({ level, construction, demolition, queued }: PlaceStatus, time: number): string {
     const parts: string[] = [];
     if (level > 0) parts.push(`<b>${level}</b>`);
     if (construction) parts.push(`<span class="castle-time">${shortDuration(construction.endsAt - time)}</span>`);
+    if (demolition) parts.push(`${PICKAXE}<span class="castle-time">${shortDuration(demolition.endsAt - time)}</span>`);
     if (queued > 0) parts.push(`<span class="castle-queued">+${queued}</span>`);
     return parts.join("");
   }
@@ -96,7 +102,7 @@ export function createCastleView(
         const status = placeStatus(config, castle, place);
         if (layer) {
           // Klucz zamiast porównania znaczników: tworzenie grafiki co sekundę dla 25 miejsc kosztuje.
-          const key = `${status.locked}|${status.level > 0 ? status.type : ""}|${status.level}|${status.construction !== null}`;
+          const key = `${status.locked}|${status.level > 0 ? status.type : ""}|${status.level}|${status.construction !== null}|${status.demolition !== null}`;
           if (layer.getAttribute("data-key") !== key) {
             layer.setAttribute("data-key", key);
             layer.innerHTML = placeArt(status);
@@ -110,9 +116,11 @@ export function createCastleView(
         const html = plateHtml(status, state.time);
         setHtml(label, html);
         plate.hidden = html === "";
-        bar.hidden = !status.construction;
-        if (status.construction) {
-          const width = `${(buildProgress(status.construction, state.time) * 100).toFixed(1)}%`;
+        plate.classList.toggle("is-demolition", status.demolition !== null);
+        const work = status.construction ?? status.demolition;
+        bar.hidden = !work;
+        if (work) {
+          const width = `${(buildProgress(work, state.time) * 100).toFixed(1)}%`;
           const fill = bar.firstElementChild as HTMLElement;
           if (fill.style.width !== width) fill.style.width = width;
         }
