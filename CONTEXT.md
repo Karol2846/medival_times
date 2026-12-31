@@ -94,3 +94,10 @@ Przechowana gra: stan, zegar urządzenia i niezamknięty raport.
 
 **Rewizja** (`revision`):
 Numer kolejnej zmiany zapisu przez gracza. Sam upływ czasu jej nie zmienia, więc wyższa rewizja tej samej gry to nowsza decyzja gracza.
+
+**Zapis online**:
+Zapis na koncie Claude gracza, wspólny dla jego urządzeń.
+_Unikaj_: chmura, synchronizacja (w tekstach dla gracza)
+
+**Kopia** (`SaveCopy`):
+Wcześniejszy zdrowy zapis odłożony na urządzeniu albo pobrany do pliku, który da się przywrócić.
