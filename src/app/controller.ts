@@ -8,7 +8,7 @@ import type { GameEvent, GameState, QueueItem } from "../game/types";
 import { MINUTE } from "../game/units";
 import { mergeReports } from "./mergeReports";
 import { planBuilds } from "./plan";
-import { encodeSave, loadSave, type Loaded, type SaveStore } from "./save";
+import { decodeSave, encodeSave, loadSave, type Loaded, type SaveStore } from "./save";
 import type { ActionFeedback, GameController, GameProblem, GameView, PlannedBuild } from "./types";
 
 export const TICK_INTERVAL = 1000;
@@ -243,6 +243,21 @@ export function createController({ config, store, host }: ControllerDeps): GameC
       }),
     reorderQueue: (itemIds) => act((state, castleId) => single(reorderQueue(state, castleId, itemIds, config))),
     cancel: (itemId) => act((state, castleId) => single(cancel(state, castleId, itemId, config))),
+    restore(text) {
+      const found = decodeSave(text);
+      if (found.kind !== "ok") return false;
+      adoptNewer();
+      // Numer gry zostaje, a rewizja rośnie, więc inne karty i urządzenia uznają kopię za najnowszą decyzję.
+      session = found.save.session;
+      shown = running = found.save.report;
+      dirty = true;
+      forecastAt = null;
+      startedOver = false;
+      advanceClock();
+      save();
+      publish();
+      return true;
+    },
     dismissReport() {
       if (!shown) return;
       adoptNewer();

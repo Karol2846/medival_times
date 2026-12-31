@@ -1,4 +1,4 @@
-import type { GameController, GameView } from "../app/types";
+import type { GameController, GameView, SaveCenter } from "../app/types";
 import "./theme.css";
 import "./app.css";
 import { sceneArt } from "./art";
@@ -8,11 +8,12 @@ import { createForecast } from "./forecast/forecast";
 import { createResourceBar } from "./hud/resource-bar";
 import { createQueuePanel } from "./queue/queue-panel";
 import { createReportDialog } from "./report/report-dialog";
+import { createSavePanel } from "./save/save-panel";
 import { PROBLEMS } from "./texts";
 import { createToast } from "./toast/toast";
 
 /** Składa cały ekran gry w `root` i podpina go do kontrolera. */
-export function mountApp(root: HTMLElement, controller: GameController): void {
+export function mountApp(root: HTMLElement, controller: GameController, saves: SaveCenter): void {
   const toast = createToast();
   const resources = createResourceBar(sceneArt);
   const forecast = createForecast();
@@ -22,6 +23,7 @@ export function mountApp(root: HTMLElement, controller: GameController): void {
   });
   const panel = createBuildingPanel(sceneArt, controller, toast.notify, () => castle.setSelected(null));
   const queue = createQueuePanel(sceneArt, controller, toast.notify);
+  const save = createSavePanel(saves, toast.notify);
   const report = createReportDialog(sceneArt, () => controller.dismissReport());
 
   const problem = section("p", "app-problem");
@@ -30,10 +32,10 @@ export function mountApp(root: HTMLElement, controller: GameController): void {
 
   const top = section("header", "app-top", resources.el);
   const main = section("main", "app-castle", castle.el);
-  const side = section("aside", "app-side", forecast.el, panel.el, queue.el);
+  const side = section("aside", "app-side", forecast.el, panel.el, queue.el, save.el);
   root.replaceChildren(section("div", "app", problem, top, main, side), toast.el, report.el);
 
-  const components = [resources, forecast, castle, panel, queue, report];
+  const components = [resources, forecast, castle, panel, queue, save, report];
   const update = (view: GameView) => {
     const text = view.problem ? PROBLEMS[view.problem] : "";
     if (problem.textContent !== text) problem.textContent = text;
