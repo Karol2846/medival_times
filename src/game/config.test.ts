@@ -24,7 +24,7 @@ function levels(max: number): number[] {
   return Array.from({ length: max }, (_, i) => i + 1);
 }
 
-function city(buildings: Building[]): GameState {
+function settlement(buildings: Building[]): GameState {
   const state = createGame(config);
   const castle = state.castles[0]!;
   castle.buildings = buildings;
@@ -33,8 +33,8 @@ function city(buildings: Building[]): GameState {
 }
 
 /**
- * Rozsądne miasto z rozbudową dociągniętą do poziomu Zamku: co piąta parcela to magazyn, a reszta
- * dzieli się na drewno, kamień, farmy i domy. Domów i farm jest tyle, że miasto się wyżywi.
+ * Rozsądny zamek z rozbudową dociągniętą do poziomu Zamku: co piąta parcela to magazyn, a reszta
+ * dzieli się na drewno, kamień, farmy i domy. Domów i farm jest tyle, że zamek się wyżywi.
  */
 function typicalCity(keepLevel: number): GameState {
   const wallLevel = Math.min(keepLevel, config.buildings.walls.maxLevel);
@@ -52,7 +52,7 @@ function typicalCity(keepLevel: number): GameState {
     house: rest - woodcutters - quarries - farms,
   };
   const types = BUILDING_TYPES.flatMap((type) => Array<BuildingType>(counts[type] ?? 0).fill(type));
-  return city([
+  return settlement([
     { place: "keep", type: "keep", level: keepLevel },
     { place: "walls", type: "walls", level: wallLevel },
     ...types.map((type, place) => ({ place, type, level: keepLevel })),
@@ -61,7 +61,7 @@ function typicalCity(keepLevel: number): GameState {
 
 describe("pojemność magazynów", () => {
   it.each(KEEP_LEVELS)("Zamek %i bez magazynów pomieści koszt każdej dostępnej budowy", (keepLevel) => {
-    const capacity = storageCapacity(config, city([{ place: "keep", type: "keep", level: keepLevel }]));
+    const capacity = storageCapacity(config, settlement([{ place: "keep", type: "keep", level: keepLevel }]));
     for (const type of BUILDING_TYPES) {
       const reachable = type === "keep" ? keepLevel + 1 : keepLevel;
       for (const level of levels(Math.min(reachable, config.buildings[type].maxLevel))) {
@@ -71,7 +71,7 @@ describe("pojemność magazynów", () => {
     }
   });
 
-  it.each(KEEP_LEVELS)("typowe miasto z Zamkiem %i mieści tydzień produkcji", (keepLevel) => {
+  it.each(KEEP_LEVELS)("typowy zamek z Zamkiem %i mieści tydzień produkcji", (keepLevel) => {
     const state = typicalCity(keepLevel);
     const capacity = storageCapacity(config, state);
     const { wood, stone, gold } = netRates(config, state);
@@ -80,26 +80,26 @@ describe("pojemność magazynów", () => {
     for (const r of RESOURCES) expect(produced[r] * WEEK, r).toBeLessThanOrEqual(capacity);
   });
 
-  it.each(KEEP_LEVELS)("typowe miasto z Zamkiem %i mieści zapas jedzenia, od którego rośnie ludność", (keepLevel) => {
+  it.each(KEEP_LEVELS)("typowy zamek z Zamkiem %i mieści zapas jedzenia, od którego rośnie ludność", (keepLevel) => {
     const state = typicalCity(keepLevel);
     expect(foodReserve(config, state)).toBeLessThan(storageCapacity(config, state));
   });
 
-  it("miasto startowe bez magazynu mieści zapasy początkowe i tydzień produkcji", () => {
+  it("zamek startowy bez magazynu mieści zapasy początkowe i tydzień produkcji", () => {
     const { events } = advance(createGame(config), WEEK, config);
     expect(events.filter((e) => e.kind === "storageFull")).toEqual([]);
   });
 });
 
 describe("wyżywienie", () => {
-  it("miasto startowe samo się wyżywi, także przy pełnych domach", () => {
+  it("zamek startowy sam się wyżywi, także przy pełnych domach", () => {
     const { state, events } = advance(createGame(config), 4 * WEEK, config);
     expect(state.castles[0]!.population).toBe(populationLimit(config, state.castles[0]!));
     expect(netRates(config, state).food).toBeGreaterThanOrEqual(0);
     expect(events.filter((e) => e.kind === "hungerStarted")).toEqual([]);
   });
 
-  it.each(KEEP_LEVELS)("typowe miasto z Zamkiem %i wyżywi pełne domy", (keepLevel) => {
+  it.each(KEEP_LEVELS)("typowy zamek z Zamkiem %i wyżywi pełne domy", (keepLevel) => {
     expect(netRates(config, typicalCity(keepLevel)).food).toBeGreaterThanOrEqual(0);
   });
 });
@@ -126,7 +126,7 @@ describe("poprawność liczb", () => {
     }
   });
 
-  it("największe miasto nie wychodzi poza bezpieczne liczby", () => {
+  it("największy zamek nie wychodzi poza bezpieczne liczby", () => {
     const state = typicalCity(config.buildings.keep.maxLevel);
     const { buildings } = state.castles[0]!;
     for (const b of buildings) if (typeof b.place === "number") b.type = "storehouse";
