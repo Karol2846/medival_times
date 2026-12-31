@@ -33,9 +33,6 @@ export function placeStatus(config: GameConfig, castle: Castle, place: Place): P
   };
 }
 
-export const buildProgress = ({ startedAt, endsAt }: Construction | Demolition, time: number): number =>
-  Math.min(1, Math.max(0, (time - startedAt) / (endsAt - startedAt)));
-
 /** Na plakietkę mieści się tylko największa jednostka, np. „3 godz.”. */
 export const shortDuration = (ms: number): string => formatDuration(ms).split(" ").slice(0, 2).join(" ");
 

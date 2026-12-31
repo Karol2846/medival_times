@@ -3,7 +3,8 @@ import { demolish, enqueue } from "../../game/actions";
 import { createGame } from "../../game/engine";
 import { castleOf, testConfig, unwrap } from "../../game/testing";
 import { HOUR } from "../../game/units";
-import { buildProgress, placeLabel, placeStatus, shortDuration } from "./place-status";
+import { buildProgress } from "../format";
+import { placeLabel, placeStatus, shortDuration } from "./place-status";
 
 const config = testConfig();
 const start = createGame(config);

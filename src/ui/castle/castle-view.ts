@@ -6,7 +6,8 @@ import type { Point, SceneArt } from "../art/types";
 import type { Component } from "../component";
 import { el, setHtml } from "../dom";
 import "./castle-view.css";
-import { buildProgress, placeLabel, placeStatus, shortDuration, type PlaceStatus } from "./place-status";
+import { buildProgress } from "../format";
+import { placeLabel, placeStatus, shortDuration, type PlaceStatus } from "./place-status";
 
 interface Spot {
   place: Place;

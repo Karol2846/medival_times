@@ -45,7 +45,7 @@ test("poziomy zburzonego i nowego budynku na tej samej parceli się nie mieszaj�
     { type: "farm", place: 4, levels: [5] },
     { type: "house", place: 4, levels: [1] },
   ]);
-  expect(summary.demolished).toEqual([{ type: "farm", place: 4, level: 5 }]);
+  expect(summary.demolished).toEqual([{ type: "farm", place: 4, levels: [5] }]);
 });
 
 test("pokazuje zmiany surowców, magazyny i głód", () => {

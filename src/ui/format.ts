@@ -34,3 +34,7 @@ export function plural(n: number, one: string, few: string, many: string): strin
   const units = n % 10;
   return units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? few : many;
 }
+
+/** Jaka część trwającej budowy albo burzenia już minęła, od 0 do 1. */
+export const buildProgress = ({ startedAt, endsAt }: { startedAt: number; endsAt: number }, time: number): number =>
+  Math.min(1, Math.max(0, (time - startedAt) / (endsAt - startedAt)));

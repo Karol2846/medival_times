@@ -1,41 +1,26 @@
 import type { GameController, GameView } from "../../app/types";
 import { cancelRefund, findCastle, levelAt, parallelBuilds } from "../../game/rules";
-import { RESOURCES, type Castle, type Construction, type QueueItem } from "../../game/types";
+import type { Castle, QueueItem } from "../../game/types";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
-import { formatDuration, formatNumber, plural } from "../format";
-import { ACTION_ERRORS, BUILDING_NAMES, RESOURCE_NAMES } from "../texts";
-import { el, icon, setAttr, setText, syncChildren } from "../dom";
+import { el, keepUnderFinger, setText, syncRows } from "../dom";
+import { formatDuration } from "../format";
+import { createQuestion } from "../question";
+import { ACTION_ERRORS, BUILDING_NAMES } from "../texts";
+import { createBuildRow } from "./build-row";
+import type { Action } from "./controls";
+import { createGroupRow } from "./group-row";
 import { groupQueue, lastEnd, levelsOf, type QueueGroup } from "./groups";
-import { buildingLabel, levelsLabel, listAmounts, listBuilds, plotLabel, sentence, type BuiltLevel } from "./labels";
+import { buildingLabel, droppedText, entries, levelsLabel, listAmounts, listBuilds, type BuiltLevel } from "./labels";
 import { affectedItems, moveTarget, planRemoval, type Direction } from "./moves";
-import { createPicture } from "./picture";
 import "./queue.css";
-import { stallReason } from "./stall";
-
-const ICONS = {
-  up: '<path d="M12 19V6M6 12l6-6 6 6"/>',
-  down: '<path d="M12 5v13M6 12l6 6 6-6"/>',
-  top: '<path d="M5 4h14M12 20V9M6 15l6-6 6 6"/>',
-  remove: '<path d="M6 6l12 12M18 6 6 18"/>',
-  chevron: '<path d="m7 10 5 5 5-5"/>',
-};
-type RowAction = Direction | "remove";
-type Action = RowAction | "toggle" | "interrupt" | "confirm" | "keep";
-
-const ACTION_NAMES: Record<RowAction, string> = {
-  up: "przesuń wyżej",
-  down: "przesuń niżej",
-  top: "przesuń na początek",
-  remove: "usuń",
-};
+import { createStallBox } from "./stall-box";
 
 /** Pytanie otwarte w wierszu. `key`: klucz grupy albo id budowy. */
 interface Pending {
   kind: "queue" | "construction";
   key: number;
   ids: number[];
-  text: string;
 }
 
 export function createQueuePanel(art: SceneArt, controller: GameController, notify: Notify): Component {
@@ -53,7 +38,13 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
   const root = el("section", "queue-panel", el("header", "", heading, summary), builds, stall.el, list, empty, live);
   root.setAttribute("aria-label", "Kolejka i trwające budowy");
 
-  const question = createQuestion();
+  const question = createQuestion({
+    id: "queue-question-text",
+    onConfirm: () => pending && remove(pending.ids, pending.kind),
+    onKeep: closeQuestion,
+  });
+  /** Przycisk, który otworzył pytanie. */
+  let asker: HTMLElement | null = null;
   const buildRows = new Map<number, ReturnType<typeof createBuildRow>>();
   const groupRows = new Map<number, ReturnType<typeof createGroupRow>>();
   /** Id pozycji z rozwiniętych grup: przetrwa rozcięcie i połączenie grupy. */
@@ -74,10 +65,10 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
     expanded = new Set(
       groups.filter((g) => g.items.some((i) => expanded.has(i.id))).flatMap((g) => g.items.map((i) => i.id)),
     );
-    const asked = pending;
-    if (asked && !(asked.kind === "queue" ? groups : castle.constructions.map((c) => ({ key: c.id }))).some((r) => r.key === asked.key)) {
-      pending = null;
-    }
+    // Kolejka mogła się zmienić pod otwartym pytaniem, a zgoda ma dotyczyć tego, co naprawdę się stanie.
+    const text = pending && questionText(pending, castle, view);
+    if (!text) pending = null;
+    else question.show(text, pending?.kind === "queue" ? "Usuń" : "Przerwij");
 
     const end = lastEnd([...castle.constructions, ...castle.queue].map((i) => i.id), view.plan);
     const count = castle.queue.length;
@@ -85,7 +76,7 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
       summary,
       count === 0
         ? "Pusta"
-        : `${count} ${plural(count, "pozycja", "pozycje", "pozycji")}, ${end === null ? "koniec poza zasięgiem prognozy" : `koniec za ${formatDuration(end - now)}`}`,
+        : `${entries(count)}, ${end === null ? "koniec poza zasięgiem prognozy" : `koniec za ${formatDuration(end - now)}`}`,
     );
 
     const limit = parallelBuilds(view.config, levelAt(castle, "keep"));
@@ -149,42 +140,42 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
     return items.map((item) => ({ ...item, level: view.plan.get(item.id)?.level ?? 0 }));
   }
 
-  function askOrRemove(group: QueueGroup, itemId: number | undefined, button: HTMLElement): void {
-    const { view } = controller;
-    const ids = affectedItems(group, "remove", itemId);
-    const { dropped } = planRemoval(view.state, view.castleId, ids, view.config);
-    if (ids.length === 1 && dropped.length === 0) {
-      remove(ids);
-      return;
+  /** null: nie ma już o co pytać. */
+  function questionText({ kind, key, ids }: Pending, castle: Castle, view: GameView): string | null {
+    const { state, castleId, config, plan } = view;
+    if (kind === "queue") {
+      const items = castle.queue.filter((i) => ids.includes(i.id));
+      const [first] = items;
+      if (!first || !groups.some((g) => g.key === key)) return null;
+      const { dropped } = planRemoval(state, castleId, items.map((i) => i.id), config);
+      return `Usunąć z kolejki: ${BUILDING_NAMES[first.type]}, ${levelsLabel(levelsOf(items, plan))}?${droppedText(dropped.length)}`;
     }
-    const items = group.items.filter((i) => ids.includes(i.id));
-    const text = `Usunąć z kolejki: ${BUILDING_NAMES[group.type]}, ${levelsLabel(levelsOf(items, view.plan))}?${alsoDropped(dropped.length)}`;
-    ask({ kind: "queue", key: group.key, ids, text }, button);
+    const construction = castle.constructions.find((c) => c.id === key);
+    if (!construction) return null;
+    const { dropped, started } = planRemoval(state, castleId, ids, config);
+    const refund = listAmounts(cancelRefund(config, construction));
+    const share = Math.round(config.cancelRefundShare * 100);
+    return `Przerwać budowę? Wróci ${share}% kosztu${refund ? `: ${refund}` : ""}.${droppedText(dropped.length)}${started.length > 0 ? ` Od razu ruszy: ${listBuilds(started)}.` : ""}`;
   }
 
-  function askInterrupt(construction: Construction, button: HTMLElement): void {
-    const { view } = controller;
-    const { dropped, started } = planRemoval(view.state, view.castleId, [construction.id], view.config);
-    const refund = listAmounts(cancelRefund(view.config, construction));
-    const share = Math.round(view.config.cancelRefundShare * 100);
-    const text = `Przerwać budowę? Wróci ${share}% kosztu${refund ? `: ${refund}` : ""}.${alsoDropped(dropped.length)}${started.length > 0 ? ` Od razu ruszy: ${listBuilds(started)}.` : ""}`;
-    ask({ kind: "construction", key: construction.id, ids: [construction.id], text }, button);
+  function askOrRemove(group: QueueGroup, itemId: number | undefined, button: HTMLElement): void {
+    const { state, castleId, config } = controller.view;
+    const ids = affectedItems(group, "remove", itemId);
+    if (ids.length === 1 && planRemoval(state, castleId, ids, config).dropped.length === 0) remove(ids);
+    else ask({ kind: "queue", key: group.key, ids }, button);
   }
 
   function ask(next: Pending, button: HTMLElement): void {
     pending = next;
-    question.show(next.text, next.kind === "queue" ? "Usuń" : "Przerwij");
     render(controller.view);
     question.focus();
-    // Wiersz na dole panelu urósł o pytanie, które inaczej wypadłoby poza ekran.
-    question.el.scrollIntoView({ block: "nearest" });
-    question.returnTo = button;
+    asker = button;
   }
 
   function closeQuestion(): void {
     pending = null;
     render(controller.view);
-    if (question.returnTo?.isConnected) question.returnTo.focus();
+    if (asker?.isConnected) asker.focus();
   }
 
   function remove(ids: number[], kind: Pending["kind"] = "queue"): void {
@@ -215,15 +206,10 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
     const button = event.target instanceof Element ? event.target.closest<HTMLElement>("button[data-action]") : null;
     if (!button || button.getAttribute("aria-disabled") === "true") return;
     const action = button.dataset.action as Action;
-    if (action === "keep") return closeQuestion();
-    if (action === "confirm") {
-      if (pending) remove(pending.ids, pending.kind);
-      return;
-    }
     const key = Number(button.closest<HTMLElement>(".queue-row, .queue-build")?.dataset.key);
     if (action === "interrupt") {
       const construction = castleIn(controller.view)?.constructions.find((c) => c.id === key);
-      if (construction) askInterrupt(construction, button);
+      if (construction) ask({ kind: "construction", key, ids: [key] }, button);
       return;
     }
     const group = groups.find((g) => g.key === key);
@@ -247,270 +233,4 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
   });
 
   return { el: root, update: render };
-}
-
-const alsoDropped = (count: number): string =>
-  count === 0
-    ? ""
-    : ` Z kolejki ${plural(count, "wypadnie", "wypadną", "wypadnie")} też ${count} ${plural(count, "pozycja, która", "pozycje, które", "pozycji, które")} bez tego nie ${plural(count, "ruszy", "ruszą", "ruszą")}.`;
-
-/** Tworzy brakujące wiersze, usuwa zbędne i ustawia kolejność, nie ruszając pozostałych. */
-function syncRows<Item, Row extends { el: HTMLElement }>(
-  rows: Map<number, Row>,
-  parent: HTMLElement,
-  items: readonly Item[],
-  keyOf: (item: Item) => number,
-  create: () => Row,
-  update: (row: Row, item: Item) => void,
-): void {
-  const keys = new Set(items.map(keyOf));
-  for (const key of [...rows.keys()]) if (!keys.has(key)) rows.delete(key);
-  const wanted = items.map((item) => {
-    const key = keyOf(item);
-    let row = rows.get(key);
-    if (!row) rows.set(key, (row = create()));
-    setAttr(row.el, "data-key", String(key));
-    update(row, item);
-    return row.el;
-  });
-  syncChildren(parent, wanted);
-}
-
-/** Przewija tak, żeby przycisk został pod palcem: drugie dotknięcie ma trafić w ten sam budynek. */
-function keepUnderFinger(button: HTMLElement, top: number): void {
-  let scroller: Element | null = button.parentElement;
-  while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) {
-    scroller = scroller.parentElement;
-  }
-  (scroller ?? document.scrollingElement)?.scrollBy(0, button.getBoundingClientRect().top - top);
-  button.scrollIntoView({ block: "nearest" });
-}
-
-function createQuestion() {
-  const text = el("p", "num");
-  const confirm = actionButton("confirm", "btn btn-main");
-  const keep = actionButton("keep", "btn", "Zostaw");
-  const node = el("div", "queue-question", text, el("div", "queue-question-buttons", confirm, keep));
-  node.setAttribute("role", "group");
-  node.setAttribute("aria-label", "Potwierdzenie");
-  text.id = "queue-question-text";
-  keep.setAttribute("aria-describedby", text.id);
-  return {
-    el: node,
-    returnTo: null as HTMLElement | null,
-    show(message: string, confirmLabel: string) {
-      setText(text, message);
-      setText(confirm, confirmLabel);
-    },
-    focus: () => keep.focus({ preventScroll: true }),
-  };
-}
-
-function actionButton(action: Action, className: string, ...children: (Node | string)[]): HTMLButtonElement {
-  const button = el("button", className, ...children);
-  button.type = "button";
-  button.dataset.action = action;
-  return button;
-}
-
-/** aria-disabled zamiast disabled: przycisk na końcu listy nie może zgubić focusu. */
-function setButton(button: HTMLElement, label: string, enabled = true): void {
-  setAttr(button, "aria-label", label);
-  setAttr(button, "aria-disabled", String(!enabled));
-}
-
-function showQuestion(parent: HTMLElement, question: HTMLElement | null): void {
-  const current = parent.querySelector(":scope > .queue-question");
-  if (question && current !== question) parent.append(question);
-  else if (!question) current?.remove();
-}
-
-function createBuildRow(art: SceneArt) {
-  const picture = createPicture(art);
-  const name = el("strong");
-  const detail = el("span", "queue-detail num");
-  const time = el("span", "num");
-  const bar = el("span", "queue-bar-fill");
-  const track = el("span", "queue-bar", bar);
-  track.setAttribute("role", "progressbar");
-  track.setAttribute("aria-valuemin", "0");
-  track.setAttribute("aria-valuemax", "100");
-  const interrupt = actionButton("interrupt", "btn queue-icon-btn", icon(ICONS.remove));
-  const node = el(
-    "li",
-    "queue-build",
-    picture.el,
-    el("div", "queue-text", name, detail),
-    interrupt,
-    el("div", "queue-progress", track, time),
-  );
-  return {
-    el: node,
-    update(c: Construction, now: number, question: HTMLElement | null) {
-      picture.show(c.type, c.level);
-      setText(name, BUILDING_NAMES[c.type]);
-      setText(detail, [levelsLabel([c.level]), plotLabel(c.place)].filter(Boolean).join(", "));
-      setText(time, formatDuration(c.endsAt - now));
-      const done = Math.min(1, Math.max(0, (now - c.startedAt) / (c.endsAt - c.startedAt)));
-      bar.style.transform = `scaleX(${done.toFixed(4)})`;
-      const label = `${buildingLabel(c.type, c.place)}, ${levelsLabel([c.level])}`;
-      setAttr(track, "aria-label", label);
-      setAttr(track, "aria-valuenow", String(Math.floor(done * 100)));
-      setButton(interrupt, `${label}: przerwij budowę`);
-      showQuestion(node, question);
-    },
-  };
-}
-
-interface GroupRowState {
-  group: QueueGroup;
-  index: number;
-  total: number;
-  view: GameView;
-  open: boolean;
-  question: HTMLElement | null;
-}
-
-/** „start za 2 godz., koniec za 5 godz.” */
-function scheduleText(items: readonly QueueItem[], view: GameView): string {
-  const now = view.state.time;
-  const start = view.plan.get(items[0]!.id)?.startsAt ?? null;
-  const end = view.plan.get(items.at(-1)!.id)?.endsAt ?? null;
-  if (start === null) return "start poza zasięgiem prognozy";
-  const from = start <= now ? "start zaraz" : `start za ${formatDuration(start - now)}`;
-  return `${from}, ${end === null ? "koniec poza prognozą" : `koniec za ${formatDuration(end - now)}`}`;
-}
-
-function createGroupRow(art: SceneArt) {
-  const picture = createPicture(art);
-  const name = el("strong");
-  const detail = el("span", "queue-detail num");
-  const toggle = actionButton("toggle", "queue-toggle", picture.el, el("span", "queue-text", name, detail), icon(ICONS.chevron, "icon queue-chevron"));
-  const up = actionButton("up", "btn queue-icon-btn", icon(ICONS.up));
-  const down = actionButton("down", "btn queue-icon-btn", icon(ICONS.down));
-  const schedule = el("p", "queue-schedule num");
-  const top = actionButton("top", "btn", icon(ICONS.top), "Na początek");
-  const remove = actionButton("remove", "btn", icon(ICONS.remove), el("span"));
-  const hint = el("p", "queue-hint", "Poziomy idą po kolei: w górę poziom zabiera wcześniejsze, w dół i przy usuwaniu późniejsze.");
-  const levels = el("ol", "queue-levels");
-  const details = el("div", "queue-details", el("div", "queue-actions", top, remove), hint, levels);
-  const node = el("li", "queue-row", el("div", "queue-row-head", toggle, up, down), schedule, details);
-  const levelRows = new Map<number, ReturnType<typeof createLevelRow>>();
-
-  return {
-    el: node,
-    update({ group, index, total, view, open, question }: GroupRowState) {
-      const allLevels = levelsOf(group.items, view.plan);
-      const many = group.items.length > 1;
-      picture.show(group.type, allLevels.at(-1) ?? 1);
-      setText(name, BUILDING_NAMES[group.type]);
-      setText(detail, [levelsLabel(allLevels), plotLabel(group.place)].filter(Boolean).join(", "));
-      setText(schedule, scheduleText(group.items, view));
-      setAttr(toggle, "aria-expanded", String(open));
-      const label = `${buildingLabel(group.type, group.place)}, ${levelsLabel(allLevels)}`;
-      setButton(up, `${label}: ${ACTION_NAMES.up}`, index > 0);
-      setButton(down, `${label}: ${ACTION_NAMES.down}`, index < total - 1);
-      setButton(top, `${label}: ${ACTION_NAMES.top}`, index > 0);
-      setButton(remove, `${label}: ${ACTION_NAMES.remove}`);
-      setText(remove.lastElementChild as HTMLElement, many ? "Usuń wszystkie" : "Usuń");
-      details.hidden = !open;
-      hint.hidden = !many;
-      levels.hidden = !many;
-      syncRows(levelRows, levels, open && many ? group.items : [], (i) => i.id, createLevelRow, (row, item) => {
-        row.update(item, group, view, index > 0, index < total - 1);
-      });
-      showQuestion(node, question);
-    },
-  };
-}
-
-function createLevelRow() {
-  const name = el("span", "num");
-  const schedule = el("p", "queue-schedule num");
-  const actions: RowAction[] = ["up", "down", "top", "remove"];
-  const buttons = actions.map((action) => ({ action, el: actionButton(action, "btn queue-icon-btn", icon(ICONS[action])) }));
-  const node = el(
-    "li",
-    "queue-level",
-    name,
-    el("div", "queue-level-buttons", ...buttons.map((b) => b.el)),
-    schedule,
-  );
-  return {
-    el: node,
-    update(item: QueueItem, group: QueueGroup, view: GameView, canRise: boolean, canSink: boolean) {
-      setText(name, levelsLabel(levelsOf([item], view.plan)));
-      setText(schedule, scheduleText([item], view));
-      for (const { action, el: button } of buttons) {
-        setAttr(button, "data-item", String(item.id));
-        const affected = affectedItems(group, action, item.id);
-        const moved = group.items.filter((i) => affected.includes(i.id));
-        const enabled = action === "remove" || (action === "down" ? canSink : canRise);
-        setButton(button, `${buildingLabel(group.type, group.place)}, ${levelsLabel(levelsOf(moved, view.plan))}: ${ACTION_NAMES[action]}`, enabled);
-      }
-    },
-  };
-}
-
-/** Wyjaśnia, na co czeka pierwsza pozycja kolejki. */
-function createStallBox(art: SceneArt) {
-  const title = el("strong");
-  const text = el("p", "num");
-  const chips = new Map(
-    RESOURCES.map((r) => {
-      const picture = el("span", "queue-chip-icon");
-      picture.setAttribute("aria-hidden", "true");
-      picture.innerHTML = `<svg viewBox="0 0 24 24">${art.resourceIcon(r)}</svg>`;
-      const amount = el("strong", "num");
-      return [r, { el: el("li", "queue-chip", picture, `${RESOURCE_NAMES[r]} `, amount), amount }] as const;
-    }),
-  );
-  const missing = el("ul", "queue-chips", ...[...chips.values()].map((c) => c.el));
-  const node = el("div", "queue-stall", title, missing, text);
-
-  return {
-    el: node,
-    update(view: GameView, castle: Castle) {
-      const reason = stallReason(view.config, view.state, castle);
-      const first = castle.queue[0];
-      node.hidden = !reason || !first;
-      if (!reason || !first) return;
-      const startsAt = view.plan.get(first.id)?.startsAt ?? null;
-      const wait = startsAt === null ? null : formatDuration(startsAt - view.state.time);
-      missing.hidden = reason.kind !== "resources";
-
-      if (reason.kind === "resources") {
-        setText(title, "Kolejka czeka na surowce. Brakuje:");
-        for (const [r, chip] of chips) {
-          const lack = reason.missing.find((m) => m.resource === r);
-          chip.el.hidden = !lack;
-          if (lack) setText(chip.amount, formatNumber(lack.items));
-        }
-        setText(
-          text,
-          wait
-            ? sentence(`Budowa ruszy za ${wait}`)
-            : `Budowa nie ruszy w czasie objętym prognozą. Daj wyżej coś tańszego albo zwiększ produkcję.`,
-        );
-        return;
-      }
-      // Zwolnione miejsce nie wystarczy, gdy zabraknie surowców: bez tego start wygląda na pomyłkę.
-      const nextEnd = Math.min(...castle.constructions.map((c) => c.endsAt));
-      const alsoResources = startsAt !== null && startsAt > nextEnd && castle.constructions.length === 1;
-      const soon = wait ? sentence(`${alsoResources ? " Potem poczeka jeszcze na surowce i ruszy" : " Ruszy"} za ${wait}`) : "";
-      if (reason.kind === "parallelBuilds") {
-        setText(title, "Wszystkie miejsca na budowy są zajęte.");
-        setText(text, `Następna pozycja czeka na koniec trwającej budowy.${soon}`);
-      } else if (reason.kind === "samePlace") {
-        setText(title, "Następny w kolejce budynek jest właśnie ulepszany.");
-        setText(text, `Kolejny poziom musi poczekać.${soon} Możesz dać wyżej inny budynek.`);
-      } else if (reason.kind === "demolition") {
-        setText(title, "Kolejka czeka na koniec burzenia.");
-        setText(text, `Nowy budynek stanie na zwolnionej parceli.${wait ? sentence(` Budowa ruszy za ${wait}`) : ""} Możesz dać wyżej inny budynek.`);
-      } else {
-        setText(title, reason.problem === "plotLocked" ? "Kolejka czeka na wyższe mury." : "Kolejka czeka na wyższy Zamek.");
-        setText(text, `Trwająca budowa odblokuje następną pozycję.${soon} Możesz dać wyżej inny budynek.`);
-      }
-    },
-  };
 }

@@ -5,8 +5,8 @@ import { toItems } from "../../game/units";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
 import { formatDuration, formatNumber, formatShort, plural } from "../format";
-import { el, iconSvg, setHtml } from "../dom";
-import { sentence } from "../queue/labels";
+import { button, el, iconSvg, setHtml } from "../dom";
+import { plotLabel, sentence } from "../queue/labels";
 import { ACTION_ERRORS, BUILDING_NAMES } from "../texts";
 import "./building-panel.css";
 import { createDemolition } from "./demolition";
@@ -45,8 +45,7 @@ export function createBuildingPanel(
   const subtitle = el("div", "panel-sub num");
   const titleBox = el("div", "panel-title");
   titleBox.append(title, subtitle);
-  const closeButton = el("button", "btn panel-close", "×");
-  closeButton.type = "button";
+  const closeButton = button("btn panel-close", "×");
   closeButton.setAttribute("aria-label", "Zamknij panel");
   const head = el("div", "panel-head");
   head.append(picture, titleBox, closeButton);
@@ -64,25 +63,23 @@ export function createBuildingPanel(
   let opener: Element | null = null;
 
   const offerButtons = [0, 1, 2].map(() => {
-    const button = el("button", "btn offer num");
-    button.type = "button";
-    button.setAttribute("aria-describedby", note.id);
-    const slot = { button, type: "keep" as BuildingType, count: 0 };
-    button.addEventListener("click", () => add(slot.type, slot.count));
-    offerList.append(button);
+    const node = button("btn offer num");
+    node.setAttribute("aria-describedby", note.id);
+    const slot = { button: node, type: "keep" as BuildingType, count: 0 };
+    node.addEventListener("click", () => add(slot.type, slot.count));
+    offerList.append(node);
     return slot;
   });
 
   const choiceButtons = CHOICES.map(([type, description]) => {
-    const button = el("button", "btn choice num");
-    button.type = "button";
-    button.setAttribute("aria-describedby", note.id);
-    button.innerHTML = plotPicture(type, 1);
+    const node = button("btn choice num");
+    node.setAttribute("aria-describedby", note.id);
+    node.innerHTML = plotPicture(type, 1);
     const body = el("span", "choice-body");
-    button.append(body);
-    button.addEventListener("click", () => add(type, 1));
-    choiceList.append(button);
-    return { button, body, type, description };
+    node.append(body);
+    node.addEventListener("click", () => add(type, 1));
+    choiceList.append(node);
+    return { body, type, description };
   });
 
   closeButton.addEventListener("click", dismiss);
@@ -154,7 +151,7 @@ export function createBuildingPanel(
 
     setHtml(picture, pictureOf(type, level));
     setHtml(title, BUILDING_NAMES[type]);
-    const plotName = typeof at === "number" ? ` · parcela ${at + 1}` : "";
+    const plotName = typeof at === "number" ? ` · ${plotLabel(at)}` : "";
     setHtml(subtitle, (level > 0 ? `Poziom ${level}` : "Jeszcze nie stoi") + plotName);
 
     const lines: string[] = demolished ? [demolitionLine(demolished, state.time)] : [];

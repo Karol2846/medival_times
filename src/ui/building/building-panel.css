@@ -61,9 +61,8 @@
 .panel-demolish .btn-quiet { padding-inline: 0; border-color: transparent; background: none; color: var(--bad); text-decoration: underline; text-underline-offset: 3px; }
 .panel-demolish .demolish-reason { margin: 6px 0 0; font-size: 14px; color: var(--ink-soft); }
 .panel-interrupt { margin-bottom: 10px; }
-.demolish-question { display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border: 2px solid var(--bad); border-radius: 10px; background: var(--paper-deep); }
-.panel .demolish-question p { margin: 0; }
-.demolish-question-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.panel .question { border-color: var(--bad); }
+.panel .question > p { margin: 0; }
 @media (min-width: 900px) {
   .panel {
     position: static;

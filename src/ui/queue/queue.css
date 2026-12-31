@@ -56,9 +56,9 @@
 .queue-chevron { flex: none; color: var(--ink-soft); transition: transform 0.15s; }
 .queue-toggle[aria-expanded="true"] .queue-chevron { transform: rotate(180deg); }
 .queue-details { display: grid; gap: 8px; padding: 8px 0 4px; }
-.queue-actions, .queue-question-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.queue-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .queue-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 .queue-level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 6px; padding: 5px 0; border-top: 1px dashed var(--line); }
 .queue-level .queue-schedule { flex-basis: 100%; }
 .queue-level-buttons { display: flex; gap: 4px; }
-.queue-question { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 6px; padding: 10px 12px; border: 2px solid var(--accent); border-radius: 10px; background: var(--paper-deep); }
+.queue-panel .question { grid-column: 1 / -1; }

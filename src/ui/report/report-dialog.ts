@@ -3,8 +3,8 @@ import type { Resource } from "../../game/types";
 import type { SceneArt } from "../art/types";
 import type { Component } from "../component";
 import { formatDuration, formatNumber } from "../format";
-import { el } from "../dom";
-import { buildingLabel, levelsLabel, sentence } from "../queue/labels";
+import { button, el, resourcePicture } from "../dom";
+import { buildingLabel, levelsLabel, sentence, type LevelsOfBuilding } from "../queue/labels";
 import { createPicture } from "../queue/picture";
 import { RESOURCE_NAMES } from "../texts";
 import "./report.css";
@@ -17,14 +17,13 @@ export function createReportDialog(art: SceneArt, onClose: () => void): Componen
   title.id = "report-title";
   dialog.setAttribute("aria-labelledby", title.id);
   const content = el("div", "report-content");
-  const button = el("button", "btn btn-main report-close", "Wracam do zamku");
-  button.type = "button";
+  const close = button("btn btn-main report-close", "Wracam do zamku");
   // Bez tego Chrome przy długim raporcie daje focus przewijanej treści.
-  button.autofocus = true;
-  dialog.append(content, button);
+  close.autofocus = true;
+  dialog.append(content, close);
   let shown: Report | null = null;
 
-  button.addEventListener("click", () => dialog.close());
+  close.addEventListener("click", () => dialog.close());
   // Escape zamyka natywnie, więc obie drogi kończą się tym samym zdarzeniem.
   dialog.addEventListener("close", () => {
     if (shown) onClose();
@@ -75,24 +74,12 @@ function renderReport(art: SceneArt, report: Report, now: number): HTMLElement[]
   }
 
   if (summary.finished.length > 0) {
-    const list = el("ul", "report-list");
-    for (const { type, place, levels } of summary.finished) {
-      const picture = createPicture(art);
-      picture.show(type, Math.max(...levels));
-      list.append(el("li", "", picture.el, el("span", "num", `${buildingLabel(type, place)}: `, el("span", "report-levels", levelsLabel(levels)))));
-    }
-    parts.push(section(`Ukończone budowy: ${summary.finishedCount}`, list));
+    parts.push(section(`Ukończone budowy: ${summary.finishedCount}`, buildingList(art, summary.finished)));
   }
 
   if (summary.demolished.length > 0) {
-    const list = el("ul", "report-list");
-    for (const { type, place, level } of summary.demolished) {
-      const picture = createPicture(art);
-      picture.show(type, level);
-      list.append(el("li", "", picture.el, el("span", "num", `${buildingLabel(type, place)}: `, el("span", "report-levels", levelsLabel([level])))));
-    }
     const note = el("p", "report-note", "Zwrot za burzenie jest już wliczony w surowce, które przybyły.");
-    parts.push(section(`Zburzone budynki: ${summary.demolished.length}`, list, note));
+    parts.push(section(`Zburzone budynki: ${summary.demolished.length}`, buildingList(art, summary.demolished), note));
   }
 
   if (summary.storageFull.length > 0) {
@@ -111,6 +98,15 @@ function renderReport(art: SceneArt, report: Report, now: number): HTMLElement[]
   return parts;
 }
 
+function buildingList(art: SceneArt, items: readonly LevelsOfBuilding[]): HTMLElement {
+  const rows = items.map(({ type, place, levels }) => {
+    const picture = createPicture(art);
+    picture.show(type, Math.max(...levels));
+    return el("li", "", picture.el, el("span", "num", `${buildingLabel(type, place)}: `, el("span", "report-levels", levelsLabel(levels))));
+  });
+  return el("ul", "report-list", ...rows);
+}
+
 const section = (title: string, ...children: HTMLElement[]): HTMLElement =>
   el("section", "report-section", el("h3", "", title), ...children);
 
@@ -121,8 +117,5 @@ function header(content: Node | string, scope: "col" | "row"): HTMLElement {
 }
 
 function resourceName(art: SceneArt, resource: Resource): HTMLElement {
-  const picture = el("span", "report-resource-icon");
-  picture.setAttribute("aria-hidden", "true");
-  picture.innerHTML = `<svg viewBox="0 0 24 24">${art.resourceIcon(resource)}</svg>`;
-  return el("span", "report-resource", picture, RESOURCE_NAMES[resource]);
+  return el("span", "report-resource", resourcePicture(art, resource, "report-resource-icon"), RESOURCE_NAMES[resource]);
 }
