@@ -1,6 +1,6 @@
 import type { GameConfig } from "../game/config";
 import { advance } from "../game/engine";
-import { levelAt, findCastle } from "../game/rules";
+import { findCastle, levelAt, plannedCastle } from "../game/rules";
 import type { GameState, Place } from "../game/types";
 import { DAY } from "../game/units";
 import type { PlannedBuild } from "./types";
@@ -15,7 +15,7 @@ export function planBuilds(state: GameState, castleId: number, config: GameConfi
   const castle = findCastle(state, castleId);
   if (!castle) return plan;
 
-  // Zdarzenia nie mają id, ale każdy poziom na danym miejscu powstaje tylko raz.
+  // Zdarzenia nie mają id, ale każdy poziom na danym miejscu powstaje tylko raz (burzenie zaczyna tylko gracz).
   const byBuild = new Map<string, PlannedBuild>();
   const key = (place: Place, level: number) => `${place}:${level}`;
   const levels = new Map<Place, number>();
@@ -27,8 +27,10 @@ export function planBuilds(state: GameState, castleId: number, config: GameConfi
   for (const c of castle.constructions) {
     add(c.id, c.place, { level: c.level, startsAt: c.startedAt, endsAt: c.endsAt });
   }
+  // Na burzonej parceli kolejka zaczyna od nowa, od poziomu 1.
+  const cleared = plannedCastle(castle, []);
   for (const { id, place } of castle.queue) {
-    const level = (levels.get(place) ?? levelAt(castle, place)) + 1;
+    const level = (levels.get(place) ?? levelAt(cleared, place)) + 1;
     add(id, place, { level, startsAt: null, endsAt: null });
   }
 

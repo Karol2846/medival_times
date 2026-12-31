@@ -1,4 +1,4 @@
-import { enqueue, reorderQueue, type ActionResult } from "./actions";
+import { demolish, enqueue, reorderQueue, type ActionResult } from "./actions";
 import type { BuildingConfig, Curve, GameConfig } from "./config";
 import { advance, createGame } from "./engine";
 import { BUILDING_TYPES, type BuildTarget, type Castle, type GameEvent, type GameState, type Outcome, type Place } from "./types";
@@ -31,6 +31,7 @@ export function testConfig(change: (config: GameConfig) => void = () => {}): Gam
       { keepLevel: 1, builds: 1 },
       { keepLevel: 3, builds: 2 },
     ],
+    demolition: { refundShare: 0.5, durationShare: 0.1 },
     plots: { initial: 5, perWallLevel: 2, max: 8 },
     population: {
       foodPerHour: 1,
@@ -98,6 +99,17 @@ export function fillQueue(state: GameState, config: GameConfig, random: () => nu
     const { place, type } = randomTarget(random);
     const result = enqueue(state, id, place, type, config);
     if (result.ok) state = result.state;
+  }
+  return state;
+}
+
+/** Zaczyna burzyć wszystko, co wolno. */
+export function demolishAll(state: GameState, config: GameConfig): GameState {
+  for (const { id, buildings } of state.castles) {
+    for (const { place } of buildings) {
+      const result = demolish(state, id, place, config);
+      if (result.ok) state = result.state;
+    }
   }
   return state;
 }

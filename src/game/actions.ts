@@ -1,6 +1,16 @@
 import { defaultConfig, type GameConfig } from "./config";
 import { settle } from "./engine";
-import { buildProblem, findCastle, raiseBuilding, type BuildProblem } from "./rules";
+import {
+  buildProblem,
+  demolishProblem,
+  demolitionDuration,
+  demolitionRefund,
+  findCastle,
+  plannedCastle,
+  raiseBuilding,
+  type BuildProblem,
+  type DemolishProblem,
+} from "./rules";
 import {
   RESOURCES,
   type BuildingType,
@@ -12,9 +22,9 @@ import {
   type QueueItem,
 } from "./types";
 
-export type ActionError = BuildProblem | "unknownCastle" | "unknownItem";
+export type ActionError = BuildProblem | DemolishProblem | "unknownCastle" | "unknownItem";
 export type ActionResult =
-  /** `dropped`: pozycje usunięte z kolejki, bo bez anulowanej budowy nigdy by nie ruszyły. */
+  /** `dropped`: pozycje usunięte z kolejki, bo po tej akcji nie są już możliwe. */
   ({ ok: true; dropped: QueueItem[] } & Outcome) | { ok: false; error: ActionError };
 
 // Akcje działają w chwili `state.time`, więc najpierw trzeba doliczyć czas przez `advance`.
@@ -29,7 +39,7 @@ export function enqueue(
 ): ActionResult {
   return act(state, castleId, config, (castle, next) => {
     const item: QueueItem = { id: next.nextId, place, type };
-    const problem = buildProblem(config, planned(castle, castle.queue), item);
+    const problem = buildProblem(config, plannedCastle(castle), item);
     if (problem) return problem;
     next.nextId += 1;
     castle.queue.push(item);
@@ -59,7 +69,7 @@ export function reorderQueue(
 export const queueProblem = (config: GameConfig, castle: Castle, queue: QueueItem[]): BuildProblem | null =>
   keepFeasible(config, castle, queue).problem;
 
-/** Usuwa pozycję z kolejki albo przerywa trwającą budowę i zwraca 100% kosztu. */
+/** Usuwa pozycję z kolejki albo przerywa trwającą budowę (zwraca 100% kosztu) lub burzenie. */
 export function cancel(
   state: GameState,
   castleId: number,
@@ -71,6 +81,8 @@ export function cancel(
     if (construction) {
       for (const r of RESOURCES) next.resources[r] += construction.paid[r];
       castle.constructions = castle.constructions.filter((c) => c !== construction);
+    } else if (castle.demolitions.some((d) => d.id === itemId)) {
+      castle.demolitions = castle.demolitions.filter((d) => d.id !== itemId);
     } else if (castle.queue.some((q) => q.id === itemId)) {
       castle.queue = castle.queue.filter((q) => q.id !== itemId);
     } else {
@@ -78,6 +90,34 @@ export function cancel(
     }
     const { kept, dropped } = keepFeasible(config, castle, castle.queue);
     castle.queue = kept;
+    return dropped;
+  });
+}
+
+/** Zaczyna burzyć cały budynek, od razu i poza kolejką. Przerywa to `cancel`. */
+export function demolish(
+  state: GameState,
+  castleId: number,
+  place: Place,
+  config: GameConfig = defaultConfig,
+): ActionResult {
+  return act(state, castleId, config, (castle, next) => {
+    const problem = demolishProblem(castle, place);
+    if (problem) return problem;
+    const { type, level } = castle.buildings.find((b) => b.place === place)!;
+    castle.demolitions.push({
+      id: next.nextId,
+      place,
+      type,
+      level,
+      startedAt: next.time,
+      endsAt: next.time + demolitionDuration(config, type, level),
+      refund: demolitionRefund(config, type, level),
+    });
+    next.nextId += 1;
+    // Zostawione poziomy tego budynku po burzeniu postawiłyby go od nowa.
+    const dropped = castle.queue.filter((q) => q.place === place);
+    castle.queue = castle.queue.filter((q) => q.place !== place);
     return dropped;
   });
 }
@@ -98,16 +138,9 @@ function act(
   return { ok: true, state: next, events, dropped: result };
 }
 
-/** Zamek po ukończeniu trwających budów i podanych pozycji kolejki. */
-function planned(castle: Castle, queue: QueueItem[]): Castle {
-  const plan = structuredClone(castle);
-  for (const item of [...castle.constructions, ...queue]) raiseBuilding(plan, item);
-  return plan;
-}
-
 /** Oddziela pozycje, które po wykonaniu poprzednich dadzą się zbudować, od niemożliwych. */
 function keepFeasible(config: GameConfig, castle: Castle, queue: QueueItem[]) {
-  const plan = planned(castle, []);
+  const plan = plannedCastle(castle, []);
   const kept: QueueItem[] = [];
   const dropped: QueueItem[] = [];
   let problem: BuildProblem | null = null;

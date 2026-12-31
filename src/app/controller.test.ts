@@ -370,6 +370,26 @@ describe("akcje i widok", () => {
     expect(wood).toBeDefined();
   });
 
+  test("burzenie: rusza, przeżywa odświeżenie, trafia do raportu i da się przerwać", () => {
+    const twoFarms = testConfig((c) => c.start.buildings.push({ place: 4, type: "farm", level: 1 }));
+    const device = fakeDevice();
+    const start = () => {
+      const tab = device.openTab();
+      return { ...tab, game: createController({ config: twoFarms, store: tab.store, host: tab.host }) };
+    };
+    const first = start();
+    expect(first.game.demolish(0)).toEqual({ ok: false, error: "lastOfType" });
+    expect(first.game.demolish(4)).toEqual({ ok: true, added: 0, dropped: [] });
+    expect(first.game.cancel(first.game.view.state.castles[0]!.demolitions[0]!.id).ok).toBe(true);
+    expect(first.game.view.state.castles[0]!.demolitions).toEqual([]);
+    first.game.demolish(4);
+    first.close();
+    device.now += HOUR;
+    const { game } = start();
+    expect(game.view.report!.demolished).toMatchObject([{ type: "farm", place: 4, level: 1 }]);
+    expect(game.view.state.castles[0]!.buildings.some((b) => b.place === 4)).toBe(false);
+  });
+
   test("tykanie co sekundę daje ten sam stan co jeden skok", () => {
     const [ticking, jumping] = [fakeDevice(), fakeDevice()];
     const [a, b] = [open(ticking), open(jumping)];

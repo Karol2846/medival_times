@@ -46,6 +46,8 @@
   white-space: nowrap;
 }
 .castle-plate-label { display: flex; justify-content: center; gap: 4px; }
+.castle-plate.is-demolition { background: var(--bad); }
+.castle-pickaxe { width: 1em; height: 1em; align-self: center; }
 .castle-queued { color: #ffd977; }
 .castle-plate-bar { display: block; height: 3px; margin-top: 1px; border-radius: 2px; background: rgb(255 255 255 / 30%); overflow: hidden; }
 .castle-plate-bar > span { display: block; height: 100%; background: #ffd977; }

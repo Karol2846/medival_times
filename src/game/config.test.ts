@@ -5,6 +5,7 @@ import {
   buildCost,
   buildDuration,
   curveAt,
+  demolitionRefund,
   foodProduction,
   foodReserve,
   netRates,
@@ -149,6 +150,17 @@ describe("poprawność liczb", () => {
     expect(population.minShare).toBeGreaterThan(0);
     expect(population.minShare).toBeLessThan(1);
     expect(Number.isSafeInteger(population.reserveHours)).toBe(true);
+  });
+
+  it("burzenie oddaje mniej, niż kosztowała budowa, i trwa krócej", () => {
+    for (const share of Object.values(config.demolition)) {
+      expect(share).toBeGreaterThan(0);
+      expect(share).toBeLessThan(1);
+    }
+    for (const type of BUILDING_TYPES) {
+      const refund = demolitionRefund(config, type, config.buildings[type].maxLevel);
+      for (const r of RESOURCES) expect(Number.isSafeInteger(refund[r])).toBe(true);
+    }
   });
 
   it("progi równoległych budów zaczynają się od poziomu 1 i rosną", () => {

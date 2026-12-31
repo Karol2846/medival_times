@@ -1,6 +1,6 @@
-import type { BuildingType, Place } from "../../game/types";
-import { plural } from "../format";
-import { BUILDING_NAMES } from "../texts";
+import { RESOURCES, type Amounts, type BuildingType, type Place } from "../../game/types";
+import { formatUnits, plural } from "../format";
+import { BUILDING_NAMES, RESOURCE_NAMES } from "../texts";
 
 /** Numer parceli dla gracza liczy się od 1. Zamek i mury parceli nie mają. */
 export const plotLabel = (place: Place): string => (typeof place === "number" ? `parcela ${place + 1}` : "");
@@ -39,11 +39,11 @@ export interface LevelsOfBuilding {
 
 const placeOrder = (place: Place): number => (place === "keep" ? -2 : place === "walls" ? -1 : place);
 
-/** Zbiera poziomy tego samego budynku, także rozrzucone. Zamek i mury pierwsze, potem parcele po kolei. */
+/** Zbiera poziomy tego samego budynku, także rozrzucone; po burzeniu na parceli może stać już inny. Zamek i mury pierwsze, potem parcele po kolei. */
 export function groupByBuilding(builds: readonly BuiltLevel[]): LevelsOfBuilding[] {
   const groups = new Map<string, LevelsOfBuilding & { castleId: number }>();
   for (const { type, place, level, castleId = 0 } of builds) {
-    const key = `${castleId}:${place}`;
+    const key = `${castleId}:${place}:${type}`;
     const group = groups.get(key);
     if (group) group.levels.push(level);
     else groups.set(key, { type, place, levels: [level], castleId });
@@ -65,6 +65,12 @@ export function listBuilds(builds: readonly BuiltLevel[]): string {
   const rest = groups.length - MAX_LISTED;
   return rest > 0 ? `${listed} i jeszcze ${rest} ${plural(rest, "budynek", "budynki", "budynków")}` : listed;
 }
+
+/** „drewno 1200, kamień 300”. */
+export const listAmounts = (amounts: Amounts): string =>
+  RESOURCES.filter((r) => amounts[r] > 0)
+    .map((r) => `${RESOURCE_NAMES[r].toLowerCase()} ${formatUnits(amounts[r])}`)
+    .join(", ");
 
 /** Kończy zdanie kropką, chyba że zamyka je skrót: „za 3 godz.”. */
 export const sentence = (text: string): string => (text.endsWith(".") ? text : `${text}.`);

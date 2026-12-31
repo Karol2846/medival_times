@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enqueue } from "../../game/actions";
+import { demolish, enqueue } from "../../game/actions";
 import { createGame } from "../../game/engine";
 import { castleOf, testConfig, unwrap } from "../../game/testing";
 import { HOUR } from "../../game/units";
@@ -27,6 +27,15 @@ describe("placeStatus", () => {
     expect(placeLabel(keep, 0)).toBe("Zamek, poziom 1, trwa budowa poziomu 2, zostało 2 godz.");
     expect(buildProgress(keep.construction!, HOUR)).toBe(0.5);
     expect(placeLabel(placeStatus(config, castleOf(state), 4), 0)).toBe("Pusta parcela 5, w kolejce: Farma, 2 poziomy");
+  });
+
+  it("opisuje burzenie i inny budynek zaplanowany na tej samej parceli", () => {
+    const twoFarms = testConfig((c) => c.start.buildings.push({ place: 4, type: "farm", level: 1 }));
+    let { state } = unwrap(demolish(createGame(twoFarms), 1, 4, twoFarms));
+    ({ state } = unwrap(enqueue(state, 1, 4, "house", twoFarms)));
+    const status = placeStatus(twoFarms, castleOf(state), 4);
+    expect(status).toMatchObject({ type: "farm", queuedType: "house", queued: 1 });
+    expect(placeLabel(status, 0)).toBe("Farma, poziom 1, parcela 5, trwa burzenie, zostało 6 min, w kolejce: Dom, 1 poziom");
   });
 });
 

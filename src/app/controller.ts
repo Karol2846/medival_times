@@ -1,4 +1,4 @@
-import { cancel, enqueue, reorderQueue, type ActionResult } from "../game/actions";
+import { cancel, demolish, enqueue, reorderQueue, type ActionResult } from "../game/actions";
 import { catchUp, type Session } from "../game/clock";
 import type { GameConfig } from "../game/config";
 import { createGame } from "../game/engine";
@@ -242,6 +242,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
         return { ok: true, added, dropped, state };
       }),
     reorderQueue: (itemIds) => act((state, castleId) => single(reorderQueue(state, castleId, itemIds, config))),
+    demolish: (place) => act((state, castleId) => single(demolish(state, castleId, place, config))),
     cancel: (itemId) => act((state, castleId) => single(cancel(state, castleId, itemId, config))),
     restore(text) {
       const found = decodeSave(text);

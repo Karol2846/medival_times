@@ -36,10 +36,19 @@ export type Loaded =
   | { kind: "unavailable" };
 
 const FORMAT = 1;
-const STATE_VERSION: GameState["version"] = 1;
+const STATE_VERSION: GameState["version"] = 2;
 
 /** Klucz: wersja stanu, z której migracja podnosi o jeden. */
-const MIGRATIONS: Record<number, (state: Record<string, unknown>) => Record<string, unknown>> = {};
+const MIGRATIONS: Record<number, (state: Record<string, unknown>) => Record<string, unknown>> = {
+  // 2: burzenie budynków.
+  1: (state) => ({
+    ...state,
+    version: 2,
+    castles: Array.isArray(state.castles)
+      ? state.castles.map((castle: unknown) => (isRecord(castle) ? { ...castle, demolitions: [] } : castle))
+      : state.castles,
+  }),
+};
 
 export const encodeSave = (save: Save): string => JSON.stringify({ format: FORMAT, ...save });
 
@@ -63,7 +72,9 @@ export function decodeSave(text: string): Loaded {
   }
   if (!isRecord(raw) || !isInt(raw.format, 1)) return corrupted;
   if (raw.format > FORMAT) return { kind: "newerVersion" };
-  const { startedAt, revision, session, report } = raw;
+  const { startedAt, revision, session } = raw;
+  // Raport sprzed wprowadzenia burzenia nie ma tego pola, a gracz nie może go przez to stracić.
+  const report = isRecord(raw.report) ? { demolished: [], ...raw.report } : raw.report;
   if (!isInt(startedAt) || !isInt(revision, 1) || !isRecord(session) || !isInt(session.wallTime) || !isRecord(session.state)) {
     return corrupted;
   }
@@ -112,7 +123,7 @@ function isGameState(state: unknown): state is GameState {
   const isId = (id: unknown) => isInt(id, 1) && id < nextId;
 
   const ids: unknown[] = [];
-  const isCastle = ({ id, buildings, constructions, queue, population, populationChange }: Record<string, unknown>) => {
+  const isCastle = ({ id, buildings, constructions, demolitions, queue, population, populationChange }: Record<string, unknown>) => {
     if (!isId(id) || !isInt(population) || !isPopulationChange(populationChange)) return false;
     if (!isListOf(buildings, (b) => isTarget(b) && isInt(b.level, 1))) return false;
     if (!isUnique(buildings.map((b) => b.place))) return false;
@@ -120,7 +131,13 @@ function isGameState(state: unknown): state is GameState {
     const isConstruction = (c: Record<string, unknown>) =>
       isTarget(c) && isId(c.id) && isInt(c.level, 1) && isInt(c.startedAt) && isInt(c.endsAt) && isAmounts(c.paid);
     if (!isListOf(constructions, isConstruction)) return false;
-    ids.push(id, ...queue.map((q) => q.id), ...constructions.map((c) => c.id));
+    // Burzy się tylko stojący budynek na parceli, i to taki, którego nikt właśnie nie ulepsza.
+    const isDemolition = (d: Record<string, unknown>) =>
+      isInt(d.place) && isId(d.id) && isInt(d.startedAt) && isInt(d.endsAt) && isAmounts(d.refund) &&
+      buildings.some((b) => b.place === d.place && b.type === d.type && b.level === d.level) &&
+      !constructions.some((c) => c.place === d.place);
+    if (!isListOf(demolitions, isDemolition) || !isUnique(demolitions.map((d) => d.place))) return false;
+    ids.push(id, ...[...queue, ...constructions, ...demolitions].map((item) => item.id));
     return true;
   };
   return isListOf(castles, isCastle) && castles.length > 0 && isUnique(ids);
@@ -130,11 +147,14 @@ function isReport(report: unknown): report is Report {
   if (!isRecord(report)) return false;
   const isFinished = (e: Record<string, unknown>) =>
     e.kind === "buildFinished" && isInt(e.time) && isInt(e.castleId, 1) && isTarget(e) && isInt(e.level, 1);
+  const isDemolished = (e: Record<string, unknown>) =>
+    e.kind === "demolished" && isInt(e.time) && isInt(e.castleId, 1) && isTarget(e) && isInt(e.level, 1) && isAmounts(e.refund);
   return (
     [report.elapsed, report.populationBefore, report.populationAfter, report.hungerTime].every((v) => isInt(v)) &&
     isAmounts(report.gained, -Infinity) &&
     isAmounts(report.spent) &&
     isListOf(report.finished, isFinished) &&
+    isListOf(report.demolished, isDemolished) &&
     isListOf(report.storageFull, (e) => isResource(e.resource) && isInt(e.time))
   );
 }

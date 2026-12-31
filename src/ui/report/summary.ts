@@ -1,5 +1,5 @@
 import type { Report } from "../../game/report";
-import { RESOURCES, type Resource } from "../../game/types";
+import { RESOURCES, type BuildingType, type Place, type Resource } from "../../game/types";
 import { toUnits } from "../../game/units";
 import { formatDuration, formatNumber } from "../format";
 import { groupByBuilding, type LevelsOfBuilding } from "../queue/labels";
@@ -9,6 +9,7 @@ export interface ReportSummary {
   population: { before: number; after: number } | null;
   finishedCount: number;
   finished: LevelsOfBuilding[];
+  demolished: { type: BuildingType; place: Place; level: number }[];
   storageFull: { resource: Resource; when: string }[];
   hunger: string | null;
 }
@@ -32,6 +33,7 @@ export function summarize(report: Report, now: number): ReportSummary {
     population: before === 0 && after === 0 ? null : { before, after },
     finishedCount: report.finished.length,
     finished: groupByBuilding(report.finished),
+    demolished: report.demolished.map(({ type, place, level }) => ({ type, place, level })),
     storageFull: report.storageFull.map(({ resource, time }) => ({
       resource,
       when: now - time >= report.elapsed ? "od początku" : `${formatDuration(now - time)} temu`,

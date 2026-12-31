@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { cancel, enqueue } from "../game/actions";
 import { defaultConfig, type GameConfig } from "../game/config";
 import { advance, createGame } from "../game/engine";
-import { castleOf, deepFreeze, fillQueue, linear, prng, queued, testConfig, unwrap } from "../game/testing";
+import { castleOf, deepFreeze, demolishAll, fillQueue, linear, prng, queued, testConfig, unwrap } from "../game/testing";
 import type { GameState } from "../game/types";
 import { DAY, MINUTE } from "../game/units";
 import { planBuilds } from "./plan";
@@ -31,6 +31,21 @@ test.each([1, 2, 3])("plan zgadza się z faktycznym przebiegiem, seed %i", (seed
   for (const [id, build] of plan) {
     if (build.startsAt !== null && build.startsAt < 29 * DAY) expect(build).toEqual(actual.get(id));
     else expect(actual.has(id)).toBe(false);
+  }
+});
+
+test.each([1, 2, 3])("plan zgadza się z przebiegiem także po burzeniu, seed %i", (seed) => {
+  const grown = demolishAll(advance(queued(parallel, seed, 60), 20 * DAY, parallel).state, parallel);
+  const state = deepFreeze(fillQueue(grown, parallel, prng(seed), 60));
+  const razed = castleOf(state).demolitions.map((d) => d.place);
+  const rebuilt = castleOf(state).queue.filter((q) => razed.includes(q.place));
+  expect(rebuilt.length).toBeGreaterThan(0);
+  const plan = planBuilds(state, 1, parallel);
+  expect(plan.get(rebuilt[0]!.id)!.level).toBe(1);
+  const until = state.time + 30 * DAY;
+  const actual = observe(state, until, parallel);
+  for (const [id, build] of plan) {
+    if (build.startsAt !== null && build.startsAt < until - DAY) expect(build).toEqual(actual.get(id));
   }
 });
 

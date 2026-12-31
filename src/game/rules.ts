@@ -1,5 +1,16 @@
 import type { Curve, GameConfig } from "./config";
-import { mapAmounts, type Amounts, type BuildingType, type BuildTarget, type Castle, type GameState, type Place, type Resource } from "./types";
+import {
+  mapAmounts,
+  RESOURCES,
+  type Amounts,
+  type BuildingType,
+  type BuildTarget,
+  type Castle,
+  type GameState,
+  type Place,
+  type QueueItem,
+  type Resource,
+} from "./types";
 import { HOUR, toUnits } from "./units";
 
 export const curveAt = (curve: Curve, level: number): number =>
@@ -16,6 +27,19 @@ export function buildCost(config: GameConfig, type: BuildingType, level: number)
 
 export const buildDuration = (config: GameConfig, type: BuildingType, level: number): number =>
   Math.max(1, curveAt(config.buildings[type].duration, level));
+
+/** Zwrot za zburzenie budynku na `level`, w jednostkach wewnętrznych. */
+export function demolitionRefund(config: GameConfig, type: BuildingType, level: number): Amounts {
+  const total = mapAmounts(() => 0);
+  for (let l = 1; l <= level; l++) {
+    const cost = buildCost(config, type, l);
+    for (const r of RESOURCES) total[r] += cost[r];
+  }
+  return mapAmounts((r) => Math.floor(total[r] * config.demolition.refundShare));
+}
+
+export const demolitionDuration = (config: GameConfig, type: BuildingType, level: number): number =>
+  Math.max(1, Math.round(buildDuration(config, type, level) * config.demolition.durationShare));
 
 export const levelAt = (castle: Castle, place: Place): number =>
   castle.buildings.find((b) => b.place === place)?.level ?? 0;
@@ -109,6 +133,37 @@ export function raiseBuilding(castle: Castle, { place, type }: BuildTarget): voi
   const existing = castle.buildings.find((b) => b.place === place);
   if (existing) existing.level += 1;
   else castle.buildings.push({ place, type, level: 1 });
+}
+
+/** Usuwa budynek z miejsca. Zmienia przekazany zamek. */
+export function removeBuilding(castle: Castle, place: Place): void {
+  castle.buildings = castle.buildings.filter((b) => b.place !== place);
+}
+
+/** Zamek po trwających burzeniach i budowach oraz podanych pozycjach kolejki. */
+export function plannedCastle(castle: Castle, queue: readonly QueueItem[] = castle.queue): Castle {
+  const plan = structuredClone(castle);
+  for (const { place } of castle.demolitions) removeBuilding(plan, place);
+  for (const item of [...castle.constructions, ...queue]) raiseBuilding(plan, item);
+  return plan;
+}
+
+/** Bez choćby jednego takiego budynku zabrakłoby surowców i gra mogłaby utknąć. */
+const ESSENTIAL: readonly BuildingType[] = ["woodcutter", "quarry", "farm", "house"];
+
+export type DemolishProblem = "nothingToDemolish" | "permanent" | "alreadyDemolishing" | "beingUpgraded" | "lastOfType";
+
+/** Dlaczego nie wolno zburzyć budynku w tym miejscu; null, gdy wolno. */
+export function demolishProblem(castle: Castle, place: Place): DemolishProblem | null {
+  const building = castle.buildings.find((b) => b.place === place);
+  if (!building) return "nothingToDemolish";
+  if (typeof place !== "number") return "permanent";
+  const isDemolished = (at: Place) => castle.demolitions.some((d) => d.place === at);
+  if (isDemolished(place)) return "alreadyDemolishing";
+  if (castle.constructions.some((c) => c.place === place)) return "beingUpgraded";
+  const { type } = building;
+  const hasOther = castle.buildings.some((b) => b.type === type && b.place !== place && !isDemolished(b.place));
+  return ESSENTIAL.includes(type) && !hasOther ? "lastOfType" : null;
 }
 
 export const findCastle = (state: GameState, castleId: number): Castle | undefined =>
