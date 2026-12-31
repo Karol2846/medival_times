@@ -23,6 +23,8 @@ export interface Save {
   startedAt: number;
   /** Rośnie przy zmianach, których nie da się odtworzyć z upływu czasu (akcje, raport). */
   revision: number;
+  /** Ile decyzji podjął gracz. W odróżnieniu od rewizji nie rośnie od samego raportu. */
+  decisions: number;
   session: Session;
   /** Niezamknięty raport, żeby przetrwał odświeżenie strony. */
   report: Report | null;
@@ -79,6 +81,9 @@ export function decodeSave(text: string): Loaded {
     return corrupted;
   }
 
+  // Starsze zapisy znały tylko rewizję, która liczyła też raporty.
+  const decisions = isInt(raw.decisions) ? raw.decisions : revision;
+
   let state = session.state;
   if (!isInt(state.version)) return corrupted;
   if (state.version > STATE_VERSION) return { kind: "newerVersion" };
@@ -92,7 +97,7 @@ export function decodeSave(text: string): Loaded {
   return {
     kind: "ok",
     // Zepsuty raport to nie powód, żeby odrzucić całą grę.
-    save: { startedAt, revision, session: { wallTime: session.wallTime, state }, report: isReport(report) ? report : null },
+    save: { startedAt, revision, decisions, session: { wallTime: session.wallTime, state }, report: isReport(report) ? report : null },
   };
 }
 

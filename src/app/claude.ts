@@ -24,11 +24,14 @@ export interface Platform {
 /** null: strona działa poza Claude, np. przez `npm run dev`. */
 export const getPlatform = (): Platform | null => (window as { claude?: Platform }).claude ?? null;
 
-/** Zapis gracza w jego prywatnej części bazy. null: ten widok nie daje zapisu online. */
-export async function connectRemote(platform: Platform): Promise<Remote | null> {
+/**
+ * Zapis gracza w jego prywatnej części bazy. Brak sieci i brak dostępu wyglądają tu tak samo (null),
+ * więc oba są błędem połączenia: uznanie ich za grę lokalną założyłoby drugą grę obok istniejącej.
+ */
+export async function connectRemote(platform: Platform): Promise<Remote> {
   const [db, user] = await Promise.all([platform.use("db"), platform.use("user")]);
   const id = await user?.id();
-  if (!db || !id) return null;
+  if (!db || !id) throw new Error("unavailable");
   const doc = db.doc(`data/users/${id}/save`);
   const textOf = (snapshot: Snapshot): string | null => {
     const text = snapshot.data()?.text;

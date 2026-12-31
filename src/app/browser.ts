@@ -1,7 +1,7 @@
 import { defaultConfig } from "../game/config";
 import { createController, type Host } from "./controller";
 import { connectDownloads, connectRemote, getPlatform } from "./claude";
-import { createCopies } from "./copies";
+import { createCopies, keepDailyCopies } from "./copies";
 import type { SaveStore } from "./save";
 import { createSync } from "./sync";
 import type { GameController, SaveCenter, SaveFile, TextSlot } from "./types";
@@ -65,7 +65,7 @@ export async function startBrowserGame(onWaiting: () => void): Promise<BrowserGa
   await sync.ready;
   window.clearTimeout(waiting);
 
-  copies.addDaily(readOrNull(sync.store));
+  keepDailyCopies(host, copies, () => readOrNull(sync.store));
   // Po powrocie do karty drugie urządzenie mogło już grać dalej.
   host.onVisibilityChange(() => host.isVisible() && sync.refresh());
   const controller = createController({ config: defaultConfig, store: sync.store, host });

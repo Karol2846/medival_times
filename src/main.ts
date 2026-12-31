@@ -14,7 +14,7 @@ async function start(root: HTMLDivElement): Promise<void> {
     loading.textContent = "Wczytuję zapis gry…";
     loading.hidden = false;
     slow = window.setTimeout(() => {
-      loading.textContent = "Nie mogę jeszcze połączyć się z zapisem online. Próbuję dalej, sprawdź internet.";
+      loading.textContent = "Nie mogę jeszcze połączyć się z zapisem online. Próbuję dalej. Sprawdź internet i odśwież stronę.";
     }, SLOW);
   });
   window.clearTimeout(slow);

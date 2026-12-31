@@ -1,5 +1,6 @@
-import { DAY } from "../game/units";
+import { DAY, HOUR } from "../game/units";
 import { decodeSave } from "./save";
+import type { Host } from "./controller";
 import type { CopyReason, SaveCopy, TextSlot } from "./types";
 
 /** Osobne limity, żeby seria przywróceń nie wypchnęła kopii z poprzednich dni. */
@@ -17,6 +18,8 @@ export function createCopies(slot: TextSlot, now: () => number) {
   }
 
   function add(text: string, reason: CopyReason): void {
+    // Uszkodzony tekst tylko zająłby miejsce kopii, którą da się przywrócić.
+    if (decodeSave(text).kind !== "ok") return;
     const left = { ...LIMITS };
     const copies = [{ at: now(), reason, text }, ...all()].filter((copy) => left[copy.reason]-- > 0);
     try {
@@ -37,6 +40,14 @@ export function createCopies(slot: TextSlot, now: () => number) {
     /** Tylko te, które da się przywrócić. */
     list: (): SaveCopy[] => all().filter((copy) => decodeSave(copy.text).kind === "ok"),
   };
+}
+
+/** Strona potrafi być otwarta tygodniami, więc samo jej uruchomienie nie wystarczy. */
+export function keepDailyCopies(host: Host, copies: ReturnType<typeof createCopies>, read: () => string | null): void {
+  const keep = () => copies.addDaily(read());
+  keep();
+  host.every(HOUR, keep);
+  host.onVisibilityChange(() => host.isVisible() && keep());
 }
 
 const isCopy = (v: unknown): v is SaveCopy => {

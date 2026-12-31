@@ -103,7 +103,7 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
     if (chosen === null) return;
     const restored = saves.restore(chosen);
     dialog.close();
-    notify(restored ? "Przywrócono grę z kopii." : "Tej kopii nie da się wczytać.");
+    notify(restored ? "Przywrócono grę z kopii." : "Nie udało się przywrócić tej kopii.");
   });
 
   download.addEventListener("click", async () => {

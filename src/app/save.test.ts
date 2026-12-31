@@ -11,6 +11,7 @@ const outcome = advance(start, 6 * HOUR, config);
 const save: Save = {
   startedAt: 1_800_000_000_000,
   revision: 3,
+  decisions: 2,
   session: { wallTime: 1_800_000_000_000, state: outcome.state },
   report: createReport(start, advance(start, 6 * HOUR, config), config),
 };
@@ -55,6 +56,10 @@ test.each<[string, (raw: any) => void]>([
 ])("odrzuca zapis: %s", (_name, edit) => {
   const text = change(edit);
   expect(decodeSave(text)).toEqual({ kind: "corrupted", text });
+});
+
+test("zapis sprzed liczenia decyzji bierze ich liczbę z rewizji", () => {
+  expect(decodeSave(change((r) => delete r.decisions))).toEqual({ kind: "ok", save: { ...save, decisions: 3 } });
 });
 
 test.each(["", "{", "null", "[]", "5"])("odrzuca tekst %j", (text) => {
@@ -125,6 +130,7 @@ test("zapis w wersji 1 wczytuje się bez straty, razem z niezamkniętym raportem
     save: {
       startedAt: 7,
       revision: 3,
+      decisions: 3,
       session: { wallTime: 9, state: { ...state, version: 2, castles: [{ ...castle, demolitions: [] }] } },
       report: { ...report, demolished: [] },
     },
