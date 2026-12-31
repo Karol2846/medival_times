@@ -2,16 +2,15 @@ import { defaultConfig, type GameConfig } from "./config";
 import {
   buildCost,
   buildDuration,
-  buildProblem,
   foodReserve,
   isHungry,
   levelAt,
   netRates,
-  parallelBuilds,
   populationLimit,
   populationTarget,
   raiseBuilding,
   removeBuilding,
+  startBlock,
   storageCapacity,
 } from "./rules";
 import { mapAmounts, RESOURCES, type Amounts, type Castle, type GameEvent, type GameState, type Outcome } from "./types";
@@ -143,9 +142,7 @@ function schedulePopulationChange(config: GameConfig, state: GameState, castle: 
 /** Pierwsza pozycja kolejki, jeśli do startu brakuje jej najwyżej surowców. */
 function readyItem(config: GameConfig, castle: Castle) {
   const item = castle.queue[0];
-  if (!item || castle.constructions.length >= parallelBuilds(config, castle)) return null;
-  if ([...castle.constructions, ...castle.demolitions].some((c) => c.place === item.place)) return null;
-  if (buildProblem(config, castle, item)) return null;
+  if (!item || startBlock(config, castle, item)) return null;
   const level = levelAt(castle, item.place) + 1;
   return { item, level, cost: buildCost(config, item.type, level) };
 }

@@ -1,5 +1,5 @@
 import type { GameConfig } from "../../game/config";
-import { levelAt, plotCount } from "../../game/rules";
+import { buildingAt, constructionAt, demolitionAt, levelAt, plotCount } from "../../game/rules";
 import type { BuildingType, Castle, Construction, Demolition, Place } from "../../game/types";
 import { formatDuration, plural } from "../format";
 import { BUILDING_NAMES } from "../texts";
@@ -18,16 +18,16 @@ export interface PlaceStatus {
 }
 
 export function placeStatus(config: GameConfig, castle: Castle, place: Place): PlaceStatus {
-  const construction = castle.constructions.find((c) => c.place === place) ?? null;
+  const construction = constructionAt(castle, place) ?? null;
   const queue = castle.queue.filter((q) => q.place === place);
-  const building = castle.buildings.find((b) => b.place === place);
+  const building = buildingAt(castle, place);
   return {
     place,
     type: (building ?? construction ?? queue[0])?.type ?? null,
     level: building?.level ?? 0,
     locked: typeof place === "number" && !building && place >= plotCount(config, levelAt(castle, "walls")),
     construction,
-    demolition: castle.demolitions.find((d) => d.place === place) ?? null,
+    demolition: demolitionAt(castle, place) ?? null,
     queued: queue.length,
     queuedType: queue[0]?.type ?? null,
   };

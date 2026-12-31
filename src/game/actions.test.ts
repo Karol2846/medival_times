@@ -274,7 +274,7 @@ function checkInvariants(state: GameState): void {
     expect(Number.isSafeInteger(amount) && amount >= 0).toBe(true);
   }
   expect(Number.isSafeInteger(castle.population) && castle.population > 0).toBe(true);
-  expect(castle.constructions.length).toBeLessThanOrEqual(parallelBuilds(config, castle));
+  expect(castle.constructions.length).toBeLessThanOrEqual(parallelBuilds(config, levelAt(castle, "keep")));
   const ids = [...castle.queue, ...castle.constructions, ...castle.demolitions].map((q) => q.id);
   expect(new Set(ids).size).toBe(ids.length);
   expect(new Set(castle.constructions.map((c) => c.place)).size).toBe(castle.constructions.length);
