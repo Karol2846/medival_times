@@ -138,6 +138,31 @@ describe("zapis", () => {
     expect(device.data.get(SAVE_KEY)).toBe('{"format":2}');
   });
 
+  test("kopii nie da się przywrócić w miejsce zapisu z nowszej wersji gry", () => {
+    const device = fakeDevice();
+    const { game } = open(device);
+    const copy = device.data.get(SAVE_KEY)!;
+    game.enqueue("keep", "keep", 1);
+    const before = game.view.state;
+    device.data.set(SAVE_KEY, '{"format":2}');
+    expect(game.restore(copy)).toBe(false);
+    expect(game.view).toMatchObject({ problem: "newerVersion", state: before });
+    expect(device.data.get(SAVE_KEY)).toBe('{"format":2}');
+  });
+
+  test("decyzje liczą akcje gracza, a nie raporty", () => {
+    const device = fakeDevice();
+    const { game, tick } = open(device);
+    device.now += ABSENCE;
+    tick();
+    game.dismissReport();
+    expect(device.save()).toMatchObject({ decisions: 0, revision: 3 });
+    game.enqueue("keep", "keep", 5);
+    expect(device.save().decisions).toBe(1);
+    game.restore(device.data.get(SAVE_KEY)!);
+    expect(device.save().decisions).toBe(2);
+  });
+
   test("bez dostępu do magazynu gra działa, a po odzyskaniu go nie niszczy prawdziwego zapisu", () => {
     const device = fakeDevice();
     const real = open(device);

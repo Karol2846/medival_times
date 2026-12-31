@@ -42,11 +42,13 @@ export function interruptQuestion({ state, castleId, config }: GameView, { id }:
 
 /** Część panelu budynku. `interrupt` stoi osobno, bo w trakcie burzenia ma być pod ręką, na górze. */
 export function createDemolition(controller: GameController, notify: Notify, render: () => void) {
+  // FIXME Ta sama funkcja button jest w save-panel.ts, z argumentami w odwrotnej kolejności. Przenieś jedną wersję do src/ui/dom.ts.
   const button = (className: string, text: string) => {
     const node = el("button", className, text);
     node.type = "button";
     return node;
   };
+  // FIXME Pytanie z potwierdzeniem jest napisane trzeci raz (też save-panel.ts i queue-panel.ts), podobnie tekst o wypadających pozycjach. Wydziel wspólny komponent i jeden tekst.
   const text = el("p", "num");
   text.id = "demolish-question-text";
   const confirm = button("btn btn-main", "");

@@ -1,17 +1,18 @@
 import { describe, expect, test } from "vitest";
 import { advance, createGame } from "../game/engine";
+import { defaultConfig } from "../game/config";
 import { testConfig } from "../game/testing";
 import { MINUTE } from "../game/units";
-import { reconcile } from "./reconcile";
+import { reconcile, TIME_PUSH_INTERVAL } from "./reconcile";
 import { decodeSave, encodeSave } from "./save";
 
 const config = testConfig();
-const save = (startedAt: number, revision: number, time = 0) =>
-  encodeSave({ startedAt, revision, report: null, session: { wallTime: startedAt + time, state: advance(createGame(config), time, config).state } });
-const mark = (startedAt: number, revision: number) => ({ startedAt, revision });
+const save = (startedAt: number, revision: number, time = 0, decisions = revision) =>
+  encodeSave({ startedAt, revision, decisions, report: null, session: { wallTime: startedAt + time, state: advance(createGame(config), time, config).state } });
+const mark = (startedAt: number, revision: number, decisions = revision) => ({ startedAt, revision, decisions });
 const read = (text: string | null) => {
   const found = decodeSave(text!);
-  return found.kind === "ok" ? mark(found.save.startedAt, found.save.revision) : found.kind;
+  return found.kind === "ok" ? mark(found.save.startedAt, found.save.revision, found.save.decisions) : found.kind;
 };
 const nothing = { local: null, remote: null, lost: null };
 
@@ -53,12 +54,32 @@ describe("obie strony mają zapis", () => {
   });
 
   test("przy remisie sieć wygrywa z podbitą rewizją, żeby otwarta gra ją przyjęła", () => {
-    const [afterWaking, phone] = [save(1, 4, 60 * MINUTE), save(1, 4)];
+    const [afterWaking, phone] = [save(1, 4, 60 * MINUTE, 3), save(1, 4, 0, 3)];
     const merge = reconcile(afterWaking, phone, mark(1, 3));
-    expect(read(merge.local)).toEqual(mark(1, 5));
+    expect(read(merge.local)).toEqual(mark(1, 5, 3));
     expect(merge.remote).toBe(merge.local);
     // Laptop tylko wrócił z uśpienia, więc nie ma czego odkładać.
     expect(merge.lost).toBeNull();
+  });
+
+  test("raporty to nie decyzje: wygrywa akcja gracza, choć ma niższą rewizję", () => {
+    const [reports, action] = [save(1, 6, 0, 3), save(1, 4, 0, 4)];
+    const remoteWins = reconcile(reports, action, mark(1, 3));
+    expect(read(remoteWins.local)).toEqual(mark(1, 7, 4));
+    expect(remoteWins).toMatchObject({ remote: remoteWins.local, lost: null });
+    const localWins = reconcile(action, reports, mark(1, 3));
+    expect(read(localWins.local)).toEqual(mark(1, 7, 4));
+    expect(localWins).toMatchObject({ remote: localWins.local, lost: null });
+  });
+
+  test("pojedyncza przegrana decyzja trafia do kopii", () => {
+    const [ours, theirs] = [save(1, 4, MINUTE), save(1, 4)];
+    expect(reconcile(ours, theirs, mark(1, 3)).lost).toBe(ours);
+  });
+
+  test("urządzenie, które zgubiło nowsze zapisy, nie cofa gry w sieci", () => {
+    const [stale, newer] = [save(1, 3), save(1, 7)];
+    expect(reconcile(stale, newer, mark(1, 7))).toEqual({ local: newer, remote: null, lost: stale });
   });
 
   test("przypadkowa nowa gra ustępuje istniejącej, nawet gdy ma więcej decyzji", () => {
@@ -67,6 +88,10 @@ describe("obie strony mają zapis", () => {
     expect(merge.lost).toBe(accidental);
     expect(merge.local).toBe(merge.remote);
     expect(read(merge.local)).toEqual(mark(51, 3));
+  });
+
+  test("czas z drugiego urządzenia dociera, zanim uzna je się za nieobecność", () => {
+    expect(TIME_PUSH_INTERVAL).toBeLessThan(defaultConfig.reportAfter);
   });
 
   test("sam czas idzie do sieci dopiero, gdy uzbiera się kilka minut", () => {

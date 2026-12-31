@@ -146,6 +146,7 @@ export function createBuildingPanel(
   function renderBuilding(view: GameView, castle: Castle, at: Place, type: BuildingType, plannedLevel: number): void {
     const { config, state, plan } = view;
     choiceList.hidden = true;
+    // FIXME Szukanie burzenia po miejscu powtarza się w sześciu miejscach. Dodaj demolitionAt(castle, place) obok levelAt w src/game/rules.ts.
     const demolished = castle.demolitions.find((d) => d.place === at);
     // Stary budynek zniknie, zanim ruszy ten z kolejki.
     const level = demolished ? 0 : levelAt(castle, at);

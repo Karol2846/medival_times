@@ -38,6 +38,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
   let startedAt = session.wallTime;
   /** Rewizja ostatnio wczytana albo zapisana. 0: gra jeszcze nie zna żadnego zapisu, więc ustąpi każdemu. */
   let revision = 0;
+  let decisions = 0;
   /** Jest zmiana, której nie da się odtworzyć z upływu czasu, a której nie ma w magazynie. */
   let dirty = true;
   let lastSave = session.wallTime;
@@ -81,6 +82,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     running = save.report;
     session = save.session;
     revision = save.revision;
+    decisions = save.decisions;
     dirty = false;
     lastSave = host.now();
     forecastAt = null;
@@ -102,7 +104,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
         store.backup(found.text);
         backedUp = found.text;
       }
-      store.write(encodeSave({ startedAt, revision: next, session, report: running }));
+      store.write(encodeSave({ startedAt, revision: next, decisions, session, report: running }));
       revision = next;
       dirty = false;
       unavailable = false;
@@ -177,6 +179,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     if (state) {
       // Zdarzenia akcji celowo przepadają: raport opisuje tylko upływ czasu.
       session = { ...session, state };
+      decisions += 1;
       dirty = true;
       forecastAt = null;
     }
@@ -248,9 +251,14 @@ export function createController({ config, store, host }: ControllerDeps): GameC
       const found = decodeSave(text);
       if (found.kind !== "ok") return false;
       adoptNewer();
+      if (newerVersion) {
+        publish();
+        return false;
+      }
       // Numer gry zostaje, a rewizja rośnie, więc inne karty i urządzenia uznają kopię za najnowszą decyzję.
       session = found.save.session;
       shown = running = found.save.report;
+      decisions += 1;
       dirty = true;
       forecastAt = null;
       startedOver = false;

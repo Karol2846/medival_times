@@ -97,7 +97,10 @@ Podsumowanie tego, co wydarzyło się od początku nieobecności. Niezamknięty 
 Przechowana gra: stan, zegar urządzenia i niezamknięty raport.
 
 **Rewizja** (`revision`):
-Numer kolejnej zmiany zapisu przez gracza. Sam upływ czasu jej nie zmienia, więc wyższa rewizja tej samej gry to nowsza decyzja gracza.
+Numer kolejnej zmiany zapisu, której nie da się odtworzyć z upływu czasu: decyzji, nowego raportu albo jego zamknięcia. Mówi, który zapis tej samej gry jest nowszy.
+
+**Decyzja** (`decisions`):
+Jedna akcja gracza zmieniająca grę: dodanie do kolejki, przestawienie, przerwanie, burzenie albo przywrócenie kopii. Liczba decyzji rozstrzyga, która gra wygrywa, gdy dwa urządzenia grały osobno.
 
 **Zapis online**:
 Zapis na koncie Claude gracza, wspólny dla jego urządzeń.

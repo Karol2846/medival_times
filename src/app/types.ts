@@ -51,7 +51,7 @@ export interface GameController {
   demolish(place: Place): ActionFeedback;
   cancel(itemId: number): ActionFeedback;
   dismissReport(): void;
-  /** Zastępuje grę wcześniejszą kopią zapisu. false: tekst nie jest zdrowym zapisem. */
+  /** Zastępuje grę wcześniejszą kopią zapisu. false: tekst nie jest zdrowym zapisem albo obecnej gry nie wolno nadpisać. */
   restore(text: string): boolean;
 }
 

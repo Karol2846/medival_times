@@ -74,8 +74,11 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 
 ## Zapis
 - ✅ Gra ma jeden zapis online, wspólny dla urządzeń gracza. Poza stroną w Claude zapisuje się tylko na urządzeniu.
-- 🟡 Gdy dwa urządzenia grały osobno bez sieci, wygrywa to, na którym gracz podjął więcej decyzji, a przy remisie zapis online. Druga gra trafia do kopii.
+- 🟡 Gdy dwa urządzenia grały osobno bez sieci, wygrywa to, na którym gracz podjął więcej decyzji, a przy remisie zapis online. Druga gra trafia do kopii, jeśli była w niej choć jedna decyzja.
+  - 🟡 Decyzja to jedna akcja gracza, także „+5” naraz. Powrót do gry i zamknięcie raportu się nie liczą. Powód: urządzenie, na którym gracz nic nie zrobił, nie może wygrać.
 - 🟡 Nowe urządzenie bez połączenia czeka na zapis online. Powód: inaczej powstałaby druga gra obok istniejącej.
+  - 🟡 Na stronie w Claude brak dostępu do zapisu online też jest brakiem połączenia. Powód: strona nie odróżnia jednego od drugiego.
 - 🟡 Uszkodzony zapis ustępuje zdrowemu zapisowi online. Gdy takiego nie ma, zostaje odłożony i rusza nowa gra. Zapisu z nowszej wersji gry starsza wersja nie nadpisuje.
 - 🟡 Gra odkłada na urządzeniu jedną zdrową kopię na dobę i trzyma trzy ostatnie. Gracz może przywrócić kopię albo wczytać ją z pliku. Powód: uszkodzonego zapisu nie da się przywrócić, potrzebna jest zdrowa kopia sprzed awarii.
+  - 🟡 Osobno trzyma po trzy ostatnie gry, które ustąpiły innemu urządzeniu, i trzy sprzed przywrócenia kopii. Powód: seria przywróceń nie wypycha kopii z poprzednich dni.
 - 🟡 Przywrócona kopia obowiązuje na wszystkich urządzeniach i dolicza czas od chwili jej zapisania.
