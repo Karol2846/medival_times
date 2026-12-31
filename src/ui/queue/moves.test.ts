@@ -2,10 +2,11 @@ import { describe, expect, test } from "vitest";
 import { cancel, enqueue, queueProblem, reorderQueue } from "../../game/actions";
 import type { GameConfig } from "../../game/config";
 import { createGame } from "../../game/engine";
+import { planMove } from "../../game/move";
 import { castleOf, pick, prng, queued, setLevel, testConfig, unwrap } from "../../game/testing";
 import type { BuildingType, GameState, Place } from "../../game/types";
 import { groupQueue } from "./groups";
-import { affectedItems, moveTarget, planMove, planRemoval, type Direction } from "./moves";
+import { affectedItems, moveTarget, planRemoval, type Direction } from "./moves";
 
 const poor = testConfig((c) => {
   setLevel(c, "keep", 5);
@@ -135,18 +136,16 @@ test("cel ruchu: brak na końcach listy, null za ostatnią grupą", () => {
   expect(moveTarget(groups, 2, "top")).toBe(ids[0]);
 });
 
-test("usuwanie idzie od końca i zapowiada pozycje, które wypadną", () => {
+test("usuwanie grupy zapowiada pozycje, które wypadną", () => {
   const config = testConfig((c) => {
     c.start.resources = { wood: 0, stone: 0, food: 100, gold: 0 };
   });
   const state = game(config, ["keep", "keep"], ["keep", "keep"], [2, "farm"], [2, "farm"], [4, "farm"]);
   const keeps = idsAt(state, "keep");
   const farms = idsAt(state, 2);
-  const { order, dropped } = planRemoval(state, 1, keeps, config);
-  expect(order).toEqual([...keeps].reverse());
+  const { dropped } = planRemoval(state, 1, keeps, config);
   expect(dropped.map((d) => d.id).sort()).toEqual([...farms].sort());
-  const end = order.reduce((s, id) => unwrap(cancel(s, 1, id, config)).state, state);
-  expect(places(end)).toEqual([4]);
+  expect(places(unwrap(cancel(state, 1, keeps, config)).state)).toEqual([4]);
 });
 
 test("przerwanie budowy zapowiada, co ruszy na jej miejscu", () => {

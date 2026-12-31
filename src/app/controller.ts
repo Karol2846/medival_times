@@ -3,7 +3,9 @@ import { catchUp, type Session } from "../game/clock";
 import type { GameConfig } from "../game/config";
 import { createGame } from "../game/engine";
 import { timeToHunger } from "../game/forecast";
+import { planMove } from "../game/move";
 import { createReport, type Report } from "../game/report";
+import { findCastle } from "../game/rules";
 import type { GameEvent, GameState, QueueItem } from "../game/types";
 import { MINUTE } from "../game/units";
 import { mergeReports } from "./mergeReports";
@@ -59,6 +61,9 @@ export function createController({ config, store, host }: ControllerDeps): GameC
 
   const listeners = new Set<(view: GameView) => void>();
   let view: GameView;
+
+  /** Dopóki gracz ma jeden zamek, ekran i akcje dotyczą pierwszego. */
+  const currentCastleId = (): number => session.state.castles[0]!.id;
 
   function look(): Loaded {
     const found: Loaded = newerVersion ? { kind: "newerVersion" } : loadSave(store);
@@ -142,7 +147,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
 
   function publish(): void {
     const { state } = session;
-    const castleId = state.castles[0]!.id;
+    const castleId = currentCastleId();
     if (forecastAt === null || state.time - forecastAt >= FORECAST_INTERVAL) {
       const wait = timeToHunger(state, undefined, config);
       hungerAt = wait === null ? null : state.time + wait;
@@ -175,7 +180,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
   function act(perform: (state: GameState, castleId: number) => ActionFeedback & { state?: GameState }): ActionFeedback {
     adoptNewer();
     advanceClock();
-    const { state, ...feedback } = perform(session.state, session.state.castles[0]!.id);
+    const { state, ...feedback } = perform(session.state, currentCastleId());
     if (state) {
       // Zdarzenia akcji celowo przepadają: raport opisuje tylko upływ czasu.
       session = { ...session, state };
@@ -244,9 +249,13 @@ export function createController({ config, store, host }: ControllerDeps): GameC
         } while (added < count);
         return { ok: true, added, dropped, state };
       }),
-    reorderQueue: (itemIds) => act((state, castleId) => single(reorderQueue(state, castleId, itemIds, config))),
+    move: (itemIds, beforeId) =>
+      act((state, castleId) => {
+        const plan = planMove(findCastle(state, castleId)!, itemIds, beforeId, config);
+        return plan.ok ? single(reorderQueue(state, castleId, plan.order, config)) : plan;
+      }),
     demolish: (place) => act((state, castleId) => single(demolish(state, castleId, place, config))),
-    cancel: (itemId) => act((state, castleId) => single(cancel(state, castleId, itemId, config))),
+    cancel: (itemIds) => act((state, castleId) => single(cancel(state, castleId, itemIds, config))),
     restore(text) {
       const found = decodeSave(text);
       if (found.kind !== "ok") return false;

@@ -159,8 +159,11 @@ describe("zapis", () => {
     expect(device.save()).toMatchObject({ decisions: 0, revision: 3 });
     game.enqueue("keep", "keep", 5);
     expect(device.save().decisions).toBe(1);
-    game.restore(device.data.get(SAVE_KEY)!);
+    game.cancel(queueIds(game));
+    expect(queueIds(game)).toEqual([]);
     expect(device.save().decisions).toBe(2);
+    game.restore(device.data.get(SAVE_KEY)!);
+    expect(device.save().decisions).toBe(3);
   });
 
   test("bez dostępu do magazynu gra działa, a po odzyskaniu go nie niszczy prawdziwego zapisu", () => {
@@ -385,13 +388,13 @@ describe("akcje i widok", () => {
     game.enqueue(0, "woodcutter", 1);
     game.enqueue("walls", "walls", 1);
     const [, wood, walls] = queueIds(game);
-    expect(game.reorderQueue([walls!, ...queueIds(game).filter((id) => id !== walls)])).toEqual({ ok: true, added: 0, dropped: [] });
+    expect(game.move([walls!], queueIds(game)[0]!)).toEqual({ ok: true, added: 0, dropped: [] });
     expect(queueIds(game)[0]).toBe(walls);
     const keep = game.view.state.castles[0]!.constructions[0]!.id;
-    const result = game.cancel(keep);
+    const result = game.cancel([keep]);
     expect(result).toMatchObject({ ok: true, added: 0 });
     expect(game.view.plan.has(keep)).toBe(false);
-    expect(game.cancel(999)).toEqual({ ok: false, error: "unknownItem" });
+    expect(game.cancel([999])).toEqual({ ok: false, error: "unknownItem" });
     expect(wood).toBeDefined();
   });
 
@@ -405,7 +408,7 @@ describe("akcje i widok", () => {
     const first = start();
     expect(first.game.demolish(0)).toEqual({ ok: false, error: "lastOfType" });
     expect(first.game.demolish(4)).toEqual({ ok: true, added: 0, dropped: [] });
-    expect(first.game.cancel(first.game.view.state.castles[0]!.demolitions[0]!.id).ok).toBe(true);
+    expect(first.game.cancel([first.game.view.state.castles[0]!.demolitions[0]!.id]).ok).toBe(true);
     expect(first.game.view.state.castles[0]!.demolitions).toEqual([]);
     first.game.demolish(4);
     first.close();

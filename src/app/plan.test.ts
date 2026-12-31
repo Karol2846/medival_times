@@ -63,7 +63,7 @@ test("budowa, na którą nigdy nie starczy, nie ma terminu, a trwająca przed ni
 test("po anulowaniu nie ma śladu po pozycji, a obcy zamek daje pusty plan", () => {
   const state = queued(parallel, 1, 30);
   const { id } = castleOf(state).queue.at(-1)!;
-  expect(planBuilds(unwrap(cancel(state, 1, id, parallel)).state, 1, parallel).has(id)).toBe(false);
+  expect(planBuilds(unwrap(cancel(state, 1, [id], parallel)).state, 1, parallel).has(id)).toBe(false);
   expect(planBuilds(state, 99, parallel).size).toBe(0);
 });
 

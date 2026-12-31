@@ -1,6 +1,7 @@
 import { defaultConfig, type GameConfig } from "./config";
 import { settle } from "./engine";
 import {
+  buildingAt,
   buildProblem,
   demolishProblem,
   demolitionDuration,
@@ -69,25 +70,26 @@ export function reorderQueue(
 export const queueProblem = (config: GameConfig, castle: Castle, queue: QueueItem[]): BuildProblem | null =>
   keepFeasible(config, castle, queue).problem;
 
-/** Usuwa pozycję z kolejki albo przerywa trwającą budowę (zwraca 100% kosztu) lub burzenie. */
+/**
+ * Usuwa pozycje z kolejki albo przerywa trwające budowy (zwraca 100% kosztu) i burzenia, naraz.
+ * Pomija id, których już nie ma. W `dropped` są tylko pozycje spoza `itemIds`.
+ */
 export function cancel(
   state: GameState,
   castleId: number,
-  itemId: number,
+  itemIds: readonly number[],
   config: GameConfig = defaultConfig,
 ): ActionResult {
   return act(state, castleId, config, (castle, next) => {
-    const construction = castle.constructions.find((c) => c.id === itemId);
-    if (construction) {
+    const stays = ({ id }: { id: number }) => !itemIds.includes(id);
+    if ([...castle.constructions, ...castle.demolitions, ...castle.queue].every(stays)) return "unknownItem";
+    for (const construction of castle.constructions) {
+      if (stays(construction)) continue;
       for (const r of RESOURCES) next.resources[r] += construction.paid[r];
-      castle.constructions = castle.constructions.filter((c) => c !== construction);
-    } else if (castle.demolitions.some((d) => d.id === itemId)) {
-      castle.demolitions = castle.demolitions.filter((d) => d.id !== itemId);
-    } else if (castle.queue.some((q) => q.id === itemId)) {
-      castle.queue = castle.queue.filter((q) => q.id !== itemId);
-    } else {
-      return "unknownItem";
     }
+    castle.constructions = castle.constructions.filter(stays);
+    castle.demolitions = castle.demolitions.filter(stays);
+    castle.queue = castle.queue.filter(stays);
     const { kept, dropped } = keepFeasible(config, castle, castle.queue);
     castle.queue = kept;
     return dropped;
@@ -104,7 +106,7 @@ export function demolish(
   return act(state, castleId, config, (castle, next) => {
     const problem = demolishProblem(castle, place);
     if (problem) return problem;
-    const { type, level } = castle.buildings.find((b) => b.place === place)!;
+    const { type, level } = buildingAt(castle, place)!;
     castle.demolitions.push({
       id: next.nextId,
       place,
