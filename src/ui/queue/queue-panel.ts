@@ -1,5 +1,5 @@
 import type { ActionFeedback, GameController, GameView } from "../../app/types";
-import { findCastle, parallelBuilds } from "../../game/rules";
+import { findCastle, levelAt, parallelBuilds } from "../../game/rules";
 import { RESOURCES, type Castle, type Construction, type QueueItem } from "../../game/types";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
@@ -90,7 +90,7 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
         : `${count} ${plural(count, "pozycja", "pozycje", "pozycji")}, ${end === null ? "koniec poza zasięgiem prognozy" : `koniec za ${formatDuration(end - now)}`}`,
     );
 
-    const limit = parallelBuilds(view.config, castle);
+    const limit = parallelBuilds(view.config, levelAt(castle, "keep"));
     setText(buildsTitle, `Trwające budowy: ${castle.constructions.length} z ${limit}`);
     buildsList.hidden = castle.constructions.length === 0;
     syncRows(buildRows, buildsList, castle.constructions, (c) => c.id, () => createBuildRow(art), (row, c) => {

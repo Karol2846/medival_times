@@ -1,5 +1,5 @@
 import type { GameController, GameView } from "../../app/types";
-import { buildProblem, findCastle, levelAt, plannedCastle } from "../../game/rules";
+import { buildProblem, constructionAt, demolitionAt, findCastle, levelAt, plannedCastle, typeAt } from "../../game/rules";
 import { RESOURCES, type Amounts, type BuildingType, type Castle, type Demolition, type Place } from "../../game/types";
 import { toItems } from "../../game/units";
 import type { SceneArt } from "../art/types";
@@ -10,7 +10,7 @@ import { sentence } from "../queue/labels";
 import { ACTION_ERRORS, BUILDING_NAMES } from "../texts";
 import "./building-panel.css";
 import { createDemolition } from "./demolition";
-import { benefits, missingResources, offers, typeAt, unlockingWallLevel, upgrades } from "./plan";
+import { benefits, missingResources, offers, unlockingWallLevel, upgrades } from "./plan";
 
 type PlotBuilding = Exclude<BuildingType, "keep" | "walls">;
 
@@ -146,8 +146,7 @@ export function createBuildingPanel(
   function renderBuilding(view: GameView, castle: Castle, at: Place, type: BuildingType, plannedLevel: number): void {
     const { config, state, plan } = view;
     choiceList.hidden = true;
-    // FIXME Szukanie burzenia po miejscu powtarza się w sześciu miejscach. Dodaj demolitionAt(castle, place) obok levelAt w src/game/rules.ts.
-    const demolished = castle.demolitions.find((d) => d.place === at);
+    const demolished = demolitionAt(castle, at);
     // Stary budynek zniknie, zanim ruszy ten z kolejki.
     const level = demolished ? 0 : levelAt(castle, at);
     const { batches, limit, blocked } = upgrades(config, castle, { place: at, type });
@@ -159,7 +158,7 @@ export function createBuildingPanel(
     setHtml(subtitle, (level > 0 ? `Poziom ${level}` : "Jeszcze nie stoi") + plotName);
 
     const lines: string[] = demolished ? [demolitionLine(demolished, state.time)] : [];
-    const construction = castle.constructions.find((c) => c.place === at);
+    const construction = constructionAt(castle, at);
     if (construction) {
       const left = formatDuration(construction.endsAt - state.time);
       lines.push(`Trwa budowa poziomu ${construction.level}, jeszcze ${left}`);
@@ -217,7 +216,7 @@ export function createBuildingPanel(
     setHtml(picture, "");
     setHtml(title, `Parcela ${plot + 1}`);
     setHtml(status, "");
-    const demolished = castle.demolitions.find((d) => d.place === plot);
+    const demolished = demolitionAt(castle, plot);
     const wallLevel = unlockingWallLevel(config, plot);
     const locked = !demolished && (wallLevel === null || levelAt(castle, "walls") < wallLevel);
     const problem = buildProblem(config, planned, { place: plot, type: CHOICES[0]![0] });

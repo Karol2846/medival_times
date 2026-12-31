@@ -18,7 +18,6 @@ import {
   type BuildingType,
   type BuildTarget,
   type Castle,
-  type Place,
   type Resource,
 } from "../../game/types";
 
@@ -91,7 +90,7 @@ export function benefits(config: GameConfig, type: BuildingType, level: number):
     case "keep":
       return [
         { label: "Pojemność na każdy surowiec", value: curveAt(config.storage.keep, level) },
-        { label: "Równoległe budowy", value: parallelBuilds(config, keepOnly(level)) },
+        { label: "Równoległe budowy", value: parallelBuilds(config, level) },
         { label: "Najwyższy poziom budynków", value: level },
       ];
     case "walls":
@@ -108,16 +107,3 @@ export function benefits(config: GameConfig, type: BuildingType, level: number):
       return [{ label: "Pojemność na każdy surowiec", value: curveAt(config.storage.storehouse, level) }];
   }
 }
-
-const keepOnly = (level: number): Castle => ({
-  id: 0,
-  buildings: [{ place: "keep", type: "keep", level }],
-  constructions: [],
-  demolitions: [],
-  queue: [],
-  population: 0,
-  populationChange: null,
-});
-
-export const typeAt = (castle: Castle, place: Place): BuildingType | null =>
-  castle.buildings.find((b) => b.place === place)?.type ?? null;

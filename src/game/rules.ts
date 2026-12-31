@@ -3,9 +3,12 @@ import {
   mapAmounts,
   RESOURCES,
   type Amounts,
+  type Building,
   type BuildingType,
   type BuildTarget,
   type Castle,
+  type Construction,
+  type Demolition,
   type GameState,
   type Place,
   type QueueItem,
@@ -41,13 +44,21 @@ export function demolitionRefund(config: GameConfig, type: BuildingType, level: 
 export const demolitionDuration = (config: GameConfig, type: BuildingType, level: number): number =>
   Math.max(1, Math.round(buildDuration(config, type, level) * config.demolition.durationShare));
 
-export const levelAt = (castle: Castle, place: Place): number =>
-  castle.buildings.find((b) => b.place === place)?.level ?? 0;
+export const buildingAt = (castle: Castle, place: Place): Building | undefined =>
+  castle.buildings.find((b) => b.place === place);
 
-export function parallelBuilds(config: GameConfig, castle: Castle): number {
-  const level = levelAt(castle, "keep");
-  return Math.max(1, ...config.parallelBuilds.filter((p) => p.keepLevel <= level).map((p) => p.builds));
-}
+export const constructionAt = (castle: Castle, place: Place): Construction | undefined =>
+  castle.constructions.find((c) => c.place === place);
+
+export const demolitionAt = (castle: Castle, place: Place): Demolition | undefined =>
+  castle.demolitions.find((d) => d.place === place);
+
+export const levelAt = (castle: Castle, place: Place): number => buildingAt(castle, place)?.level ?? 0;
+
+export const typeAt = (castle: Castle, place: Place): BuildingType | null => buildingAt(castle, place)?.type ?? null;
+
+export const parallelBuilds = (config: GameConfig, keepLevel: number): number =>
+  Math.max(1, ...config.parallelBuilds.filter((p) => p.keepLevel <= keepLevel).map((p) => p.builds));
 
 export const plotCount = (config: GameConfig, wallLevel: number): number =>
   Math.min(config.plots.max, config.plots.initial + config.plots.perWallLevel * Math.max(0, wallLevel - 1));
@@ -108,7 +119,7 @@ export const isHungry = (config: GameConfig, state: GameState): boolean =>
 
 export type BuildProblem = "wrongPlace" | "plotLocked" | "plotOccupied" | "maxLevel" | "keepTooLow";
 
-/** Czy da się podnieść budynek o poziom, pomijając surowce i wolnych budowniczych. */
+/** Czy da się podnieść budynek o poziom, pomijając surowce i zajęte równoległe budowy. */
 export function buildProblem(
   config: GameConfig,
   castle: Castle,
@@ -120,7 +131,7 @@ export function buildProblem(
   } else if (place !== type) {
     return "wrongPlace";
   }
-  const existing = castle.buildings.find((b) => b.place === place);
+  const existing = buildingAt(castle, place);
   if (existing && existing.type !== type) return "plotOccupied";
   const level = (existing?.level ?? 0) + 1;
   if (level > config.buildings[type].maxLevel) return "maxLevel";
@@ -128,9 +139,27 @@ export function buildProblem(
   return null;
 }
 
+export type StartBlock =
+  | { kind: "parallelBuilds" }
+  /** Ten budynek jest właśnie ulepszany. */
+  | { kind: "samePlace" }
+  /** Na tej parceli trwa jeszcze burzenie. */
+  | { kind: "demolition" }
+  /** Trwająca budowa musi najpierw spełnić warunek, np. wyższy Zamek. */
+  | { kind: "requirement"; problem: BuildProblem };
+
+/** Co poza surowcami nie pozwala pozycji kolejki ruszyć w tej chwili. */
+export function startBlock(config: GameConfig, castle: Castle, item: BuildTarget): StartBlock | null {
+  if (castle.constructions.length >= parallelBuilds(config, levelAt(castle, "keep"))) return { kind: "parallelBuilds" };
+  if (constructionAt(castle, item.place)) return { kind: "samePlace" };
+  if (demolitionAt(castle, item.place)) return { kind: "demolition" };
+  const problem = buildProblem(config, castle, item);
+  return problem ? { kind: "requirement", problem } : null;
+}
+
 /** Podnosi budynek o poziom albo stawia nowy. Zmienia przekazany zamek. */
 export function raiseBuilding(castle: Castle, { place, type }: BuildTarget): void {
-  const existing = castle.buildings.find((b) => b.place === place);
+  const existing = buildingAt(castle, place);
   if (existing) existing.level += 1;
   else castle.buildings.push({ place, type, level: 1 });
 }
@@ -155,14 +184,13 @@ export type DemolishProblem = "nothingToDemolish" | "permanent" | "alreadyDemoli
 
 /** Dlaczego nie wolno zburzyć budynku w tym miejscu; null, gdy wolno. */
 export function demolishProblem(castle: Castle, place: Place): DemolishProblem | null {
-  const building = castle.buildings.find((b) => b.place === place);
+  const building = buildingAt(castle, place);
   if (!building) return "nothingToDemolish";
   if (typeof place !== "number") return "permanent";
-  const isDemolished = (at: Place) => castle.demolitions.some((d) => d.place === at);
-  if (isDemolished(place)) return "alreadyDemolishing";
-  if (castle.constructions.some((c) => c.place === place)) return "beingUpgraded";
+  if (demolitionAt(castle, place)) return "alreadyDemolishing";
+  if (constructionAt(castle, place)) return "beingUpgraded";
   const { type } = building;
-  const hasOther = castle.buildings.some((b) => b.type === type && b.place !== place && !isDemolished(b.place));
+  const hasOther = castle.buildings.some((b) => b.type === type && b.place !== place && !demolitionAt(castle, b.place));
   return ESSENTIAL.includes(type) && !hasOther ? "lastOfType" : null;
 }
 

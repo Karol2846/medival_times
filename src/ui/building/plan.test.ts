@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { enqueue } from "../../game/actions";
 import { defaultConfig } from "../../game/config";
 import { createGame } from "../../game/engine";
-import { buildCost, buildDuration, plannedCastle, storageCapacity } from "../../game/rules";
+import { buildCost, buildDuration, plannedCastle, storageCapacity, typeAt } from "../../game/rules";
 import { castleOf, queued, setLevel, testConfig, unwrap } from "../../game/testing";
 import { BUILDING_TYPES, mapAmounts, type BuildingType, type GameState, type Place } from "../../game/types";
 import { HOUR, toUnits } from "../../game/units";
-import { benefits, missingResources, offers, typeAt, unlockingWallLevel, upgrades } from "./plan";
+import { benefits, missingResources, offers, unlockingWallLevel, upgrades } from "./plan";
 
 const keepAt = (level: number) => testConfig((c) => setLevel(c, "keep", level));
 const add = (state: GameState, config: ReturnType<typeof testConfig>, place: Place, type: BuildingType, times: number) => {
