@@ -71,6 +71,20 @@ describe("pojemność magazynów", () => {
     }
   });
 
+  it.each(KEEP_LEVELS)("sam Zamek na poziomie %i mieści tydzień produkcji jednego budynku danego typu", (keepLevel) => {
+    for (const type of ORDINARY) {
+      const level = Math.min(keepLevel, config.buildings[type].maxLevel);
+      const state = settlement([
+        { place: "keep", type: "keep", level: keepLevel },
+        { place: type === "walls" ? "walls" : 0, type, level },
+      ]);
+      const { wood, stone, gold } = netRates(config, state);
+      const produced = { wood, stone, gold, food: foodProduction(config, state) };
+      const capacity = storageCapacity(config, settlement([{ place: "keep", type: "keep", level: keepLevel }]));
+      for (const r of RESOURCES) expect(produced[r] * WEEK, `${type}: ${r}`).toBeLessThanOrEqual(capacity);
+    }
+  });
+
   it.each(KEEP_LEVELS)("typowy zamek z Zamkiem %i mieści tydzień produkcji", (keepLevel) => {
     const state = typicalCity(keepLevel);
     const capacity = storageCapacity(config, state);

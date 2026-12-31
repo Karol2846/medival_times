@@ -5,7 +5,7 @@ import type { GameConfig } from "../../game/config";
 import { createGame } from "../../game/engine";
 import { castleOf, setLevel, testConfig, unwrap } from "../../game/testing";
 import type { GameState } from "../../game/types";
-import { demolishQuestion, interruptQuestion } from "./demolition";
+import { demolishQuestion, demolishWarning, interruptQuestion } from "./demolition";
 
 const config = testConfig((c) => {
   setLevel(c, "keep", 5);
@@ -40,10 +40,22 @@ test("przy domu uprzedza o mieszkańcach, także gdy dziś wszyscy by się zmie�
   expect(demolishQuestion(viewOf(empty), 4)).not.toContain("odejdą");
 });
 
+test("przed zburzeniem ostatniej farmy albo domu gra ostrzega, a przy przedostatnich nie", () => {
+  const warnings = (state: GameState, ...places: number[]) => places.map((p) => demolishWarning(viewOf(state), p));
+  expect(warnings(start, 2, 3, 4, 5)).toEqual([null, null, null, null]);
+  // Budynki, które już się burzą, nie liczą się jako pozostałe.
+  const farmGoes = unwrap(demolish(start, 1, 4, config)).state;
+  expect(warnings(farmGoes, 2, 3)).toEqual(["To ostatnia farma. Gdy skończy się żywność, zacznie się głód.", null]);
+  const bothGo = unwrap(demolish(farmGoes, 1, 5, config)).state;
+  expect(warnings(bothGo, 3)).toEqual(["To ostatni dom. Bez mieszkańców nie będzie złota."]);
+});
+
 test("o przerwanie burzenia pyta tylko, gdy coś wypadnie z kolejki", () => {
   const { state } = unwrap(demolish(start, 1, 4, config));
   const [demolition] = castleOf(state).demolitions;
   expect(interruptQuestion(viewOf(state), demolition!)).toBeNull();
   const planned = unwrap(enqueue(state, 1, 4, "storehouse", config)).state;
   expect(interruptQuestion(viewOf(planned), demolition!)).toMatch(/Z kolejki wypadnie też 1 pozycja\.$/);
+  const sameType = unwrap(enqueue(state, 1, 4, "farm", config)).state;
+  expect(interruptQuestion(viewOf(sameType), demolition!)).toMatch(/Z kolejki wypadnie też 1 pozycja\.$/);
 });

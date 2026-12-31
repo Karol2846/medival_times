@@ -12,18 +12,22 @@ export interface QuestionOptions {
 export function createQuestion({ id, keepLabel = "Zostaw", onConfirm, onKeep }: QuestionOptions) {
   const text = el("p", "num");
   text.id = id;
+  const caution = el("p", "question-warning");
+  caution.id = `${id}-warning`;
   const confirm = button("btn btn-main");
   const keep = button("btn", keepLabel);
-  keep.setAttribute("aria-describedby", id);
-  const node = el("div", "question", text, el("div", "question-buttons", confirm, keep));
+  keep.setAttribute("aria-describedby", `${id} ${caution.id}`);
+  const node = el("div", "question", text, caution, el("div", "question-buttons", confirm, keep));
   node.setAttribute("role", "group");
   node.setAttribute("aria-label", "Potwierdzenie");
   confirm.addEventListener("click", onConfirm);
   keep.addEventListener("click", onKeep);
   return {
     el: node,
-    show(message: string, confirmLabel: string) {
+    show(message: string, confirmLabel: string, warning: string | null = null) {
       setText(text, message);
+      setText(caution, warning ?? "");
+      caution.hidden = warning === null;
       setText(confirm, confirmLabel);
     },
     /** Focus na bezpiecznej odpowiedzi. */

@@ -46,6 +46,9 @@ _Unikaj_: zasób (to słowo zostaje dla unikalnego zasobu świata)
 **Pojemność** (`storageCapacity`):
 Ile sztuk każdego surowca mieści się w świecie. Każdy surowiec ma osobno tyle samo miejsca.
 
+**Kupiec**:
+Postać obok zamku, u której gracz wymienia jeden surowiec na inny. Nie jest budynkiem i nie zajmuje parceli.
+
 ## Budowanie
 
 **Kolejka** (`queue`):

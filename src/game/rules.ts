@@ -181,8 +181,14 @@ export function plannedCastle(castle: Castle, queue: readonly QueueItem[] = cast
   return plan;
 }
 
-/** Bez choćby jednego takiego budynku zabrakłoby surowców i gra mogłaby utknąć. */
-const ESSENTIAL: readonly BuildingType[] = ["woodcutter", "quarry", "farm", "house"];
+/** Ostatniego takiego budynku nie wolno zburzyć: bez drewna i kamienia nie da się nic zbudować. */
+const ESSENTIAL: readonly BuildingType[] = ["woodcutter", "quarry"];
+
+/** Czy poza budynkiem w tym miejscu nie ma innego tego rodzaju. Burzony się nie liczy, choć jeszcze stoi. */
+export function isLastOfType(castle: Castle, place: Place): boolean {
+  const type = typeAt(castle, place);
+  return type !== null && !castle.buildings.some((b) => b.type === type && b.place !== place && !demolitionAt(castle, b.place));
+}
 
 export type DemolishProblem = "nothingToDemolish" | "permanent" | "alreadyDemolishing" | "beingUpgraded" | "lastOfType";
 
@@ -193,9 +199,7 @@ export function demolishProblem(castle: Castle, place: Place): DemolishProblem |
   if (typeof place !== "number") return "permanent";
   if (demolitionAt(castle, place)) return "alreadyDemolishing";
   if (constructionAt(castle, place)) return "beingUpgraded";
-  const { type } = building;
-  const hasOther = castle.buildings.some((b) => b.type === type && b.place !== place && !demolitionAt(castle, b.place));
-  return ESSENTIAL.includes(type) && !hasOther ? "lastOfType" : null;
+  return ESSENTIAL.includes(building.type) && isLastOfType(castle, place) ? "lastOfType" : null;
 }
 
 export const findCastle = (state: GameState, castleId: number): Castle | undefined =>

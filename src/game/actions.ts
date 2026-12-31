@@ -73,6 +73,7 @@ export const queueProblem = (config: GameConfig, castle: Castle, queue: QueueIte
 
 /**
  * Usuwa pozycje z kolejki albo przerywa trwające budowy (ze zwrotem kosztu) i burzenia, naraz.
+ * Przerwane burzenie zostawia stary budynek, więc z kolejki wypada wszystko, co miało stanąć na jego parceli.
  * Pomija id, których już nie ma. W `dropped` są tylko pozycje spoza `itemIds`.
  */
 export function cancel(
@@ -89,12 +90,12 @@ export function cancel(
       const refund = cancelRefund(config, construction);
       for (const r of RESOURCES) next.resources[r] += refund[r];
     }
+    const keptPlaces = new Set(castle.demolitions.filter((d) => !stays(d)).map((d) => d.place));
     castle.constructions = castle.constructions.filter(stays);
     castle.demolitions = castle.demolitions.filter(stays);
-    castle.queue = castle.queue.filter(stays);
-    const { kept, dropped } = keepFeasible(config, castle, castle.queue);
-    castle.queue = kept;
-    return dropped;
+    const queue = castle.queue.filter(stays);
+    castle.queue = keepFeasible(config, castle, queue.filter((q) => !keptPlaces.has(q.place))).kept;
+    return queue.filter((q) => !castle.queue.includes(q));
   });
 }
 
