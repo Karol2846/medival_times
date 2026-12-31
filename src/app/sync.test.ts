@@ -5,7 +5,7 @@ import { connectRemote } from "./claude";
 import { createController, TICK_INTERVAL } from "./controller";
 import { createCopies, keepDailyCopies } from "./copies";
 import { TIME_PUSH_INTERVAL } from "./reconcile";
-import { createSync, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
+import { createSync, NETWORK_TIMEOUT, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
 import { fakeDevice } from "./testing";
 import type { TextSlot } from "./types";
 
@@ -65,6 +65,7 @@ function fakeWorld() {
           const sync = createSync({
             local: tab.store,
             synced: slot("synced"),
+            now: () => now,
             keepLost: (text) => copies.add(text, "replaced"),
             later: (ms, run) => void timers.push({ at: now + ms, run }),
             connect,
@@ -295,6 +296,208 @@ describe("co mogło zgubić grę", () => {
     await world.pass(RETRY_DELAY + 3000);
     expect(phone.isReady()).toBe(true);
     expect(queue(phone.start().game)).toBe(2);
+  });
+
+  test("spóźniona odpowiedź sieci nie cofa akcji z drugiej karty", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    let hold = false;
+    let release = () => {};
+    const slow: Remote = {
+      ...device.remote,
+      async read() {
+        const text = await device.remote.read();
+        if (hold) await new Promise<void>((resolve) => (release = resolve));
+        return text;
+      },
+    };
+    const first = (await device.open(async () => slow)).start();
+    await world.pass(3000);
+    const second = (await device.open()).start();
+    await world.pass(3000);
+    hold = true;
+    first.sync.refresh();
+    await flush();
+    second.game.enqueue("keep", "keep", 3);
+    await world.pass(3000);
+    hold = false;
+    release();
+    await world.pass(3000);
+    expect(queue(first.game)).toBe(3);
+    expect(queue((await world.device().open()).start().game)).toBe(3);
+    expect(device.copies.list()).toEqual([]);
+  });
+
+  test("laptop uśpiony w połowie zapisu nie nadpisuje po przebudzeniu gry z telefonu", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    let hold = false;
+    let release = () => {};
+    const frozen: Remote = {
+      ...device.remote,
+      async write(text) {
+        if (hold) await new Promise<void>((resolve) => (release = resolve));
+        await device.remote.write(text);
+      },
+    };
+    const laptop = (await device.open(async () => frozen)).start();
+    await world.pass(3000);
+    const phoneDevice = world.device();
+    const phone = (await phoneDevice.open()).start();
+    await world.pass(3000);
+    hold = true;
+    laptop.game.enqueue("keep", "keep", 1);
+    await world.pass(2000);
+    laptop.sleep();
+    for (let i = 0; i < 4; i++) {
+      phone.game.enqueue("keep", "keep", 1);
+      await world.pass(HOUR);
+    }
+    hold = false;
+    release();
+    laptop.wake();
+    await world.pass(MINUTE);
+    laptop.sync.refresh();
+    await world.pass(MINUTE);
+    expect(phone.game.view.state.castles[0]!.buildings.find((b) => b.place === "keep")!.level + queue(phone.game)).toBe(5);
+    expect(laptop.game.view.state).toEqual(phone.game.view.state);
+    expect(device.copies.list().length + phoneDevice.copies.list().length).toBeGreaterThan(0);
+  });
+
+  test("dwie różne decyzje w tej samej chwili nie rozdzielają gier, a przegrana trafia do kopii", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    let hold = false;
+    let release = () => {};
+    const slow: Remote = {
+      ...device.remote,
+      async write(text) {
+        if (hold) await new Promise<void>((resolve) => (release = resolve));
+        await device.remote.write(text);
+      },
+    };
+    const laptop = (await device.open(async () => slow)).start();
+    await world.pass(3000);
+    const phoneDevice = world.device();
+    const phone = (await phoneDevice.open()).start();
+    await world.pass(3000);
+    hold = true;
+    laptop.game.enqueue("keep", "keep", 1);
+    await world.pass(2000);
+    phone.game.enqueue(4, "farm", 1);
+    await world.pass(3000);
+    hold = false;
+    release();
+    await world.pass(5000);
+    expect(laptop.sync.status()).toBe("saved");
+    expect(phone.sync.status()).toBe("saved");
+    expect(laptop.game.view.state).toEqual(phone.game.view.state);
+    expect(device.copies.list().length + phoneDevice.copies.list().length).toBe(1);
+  });
+
+  test("akcja z czasu wysyłania nie jest zapisana, dopóki sama nie dojdzie", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    let hold = false;
+    let release = () => {};
+    const slow: Remote = {
+      ...device.remote,
+      async write(text) {
+        if (hold) await new Promise<void>((resolve) => (release = resolve));
+        await device.remote.write(text);
+      },
+    };
+    const { game, sync } = (await device.open(async () => slow)).start();
+    await world.pass(3000);
+    hold = true;
+    game.enqueue("keep", "keep", 1);
+    await world.pass(2000);
+    game.enqueue("keep", "keep", 1);
+    hold = false;
+    release();
+    await flush();
+    expect(sync.status()).toBe("saving");
+    await world.pass(3000);
+    expect(sync.status()).toBe("saved");
+    expect(world.text).toBe(device.data.get("medival_times.save"));
+  });
+
+  test("zapis, który doszedł mimo błędu, nie wraca jako gra z innego urządzenia", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    let unlucky = false;
+    const flaky: Remote = {
+      ...device.remote,
+      async write(text) {
+        await device.remote.write(text);
+        if (unlucky) throw new Error("unavailable");
+      },
+    };
+    const { game, sync } = (await device.open(async () => flaky)).start();
+    await world.pass(3000);
+    for (let i = 0; i < 3; i++) {
+      unlucky = true;
+      game.enqueue("keep", "keep", 1);
+      await world.pass(2000);
+      unlucky = false;
+      game.enqueue("keep", "keep", 1);
+      await world.pass(RETRY_DELAY + 3000);
+      expect(sync.status()).toBe("saved");
+    }
+    expect(device.copies.list()).toEqual([]);
+    expect(queue((await world.device().open()).start().game)).toBe(6);
+  });
+
+  test.each(["read", "write"] as const)("zapytanie bez odpowiedzi nie wstrzymuje zapisu online: %s", async (method) => {
+    const world = fakeWorld();
+    const device = world.device();
+    let stuck = false;
+    const never = new Promise<never>(() => {});
+    const remote: Remote = {
+      ...device.remote,
+      read: () => (stuck && method === "read" ? never : device.remote.read()),
+      write: (text) => (stuck && method === "write" ? never : device.remote.write(text)),
+    };
+    const { game, sync } = (await device.open(async () => remote)).start();
+    await world.pass(3000);
+    stuck = true;
+    game.enqueue("keep", "keep", 2);
+    await world.pass(NETWORK_TIMEOUT + 3000);
+    expect(sync.status()).toBe("offline");
+    stuck = false;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(sync.status()).toBe("saved");
+    expect(queue((await world.device().open()).start().game)).toBe(2);
+  });
+
+  test("komunikat o nowej grze znika, gdy z sieci wraca prawdziwa", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const first = (await device.open()).start();
+    first.game.enqueue("keep", "keep", 2);
+    await world.pass(3000);
+    first.sleep();
+    device.data.set("medival_times.save", "{zepsuty");
+    device.net.online = false;
+    const { game } = (await device.open()).start();
+    expect(game.view.problem).toBe("corrupted");
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(queue(game)).toBe(2);
+    expect(game.view.problem).toBeNull();
+    // Gra zastępcza nie miała żadnej decyzji, więc nie zajmuje miejsca wśród kopii.
+    expect(device.copies.list()).toEqual([]);
+  });
+
+  test("niepotwierdzony zapis z przeglądarki nie udaje odpowiedzi z sieci", async () => {
+    const doc = {
+      get: async () => ({ exists: true, data: () => ({ text: "x" }), metadata: { fromCache: false, hasPendingWrites: true } }),
+      set: async () => {},
+      onSnapshot: () => () => {},
+    };
+    const capabilities = { db: { doc: () => doc }, user: { id: async () => "gracz" } };
+    const remote = await connectRemote({ use: async (name: string) => capabilities[name as "db"] } as never);
+    await expect(remote.read()).rejects.toThrow("unconfirmed");
   });
 
   test("brak zapisu online na stronie w Claude to błąd połączenia, a nie gra lokalna", async () => {

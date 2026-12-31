@@ -12,6 +12,7 @@ const save: Save = {
   startedAt: 1_800_000_000_000,
   revision: 3,
   decisions: 2,
+  decidedAt: 1_800_000_000_000,
   session: { wallTime: 1_800_000_000_000, state: outcome.state },
   report: createReport(start, advance(start, 6 * HOUR, config), config),
 };
@@ -131,6 +132,7 @@ test("zapis w wersji 1 wczytuje się bez straty, razem z niezamkniętym raportem
       startedAt: 7,
       revision: 3,
       decisions: 3,
+      decidedAt: 0,
       session: { wallTime: 9, state: { ...state, version: 2, castles: [{ ...castle, demolitions: [] }] } },
       report: { ...report, demolished: [] },
     },

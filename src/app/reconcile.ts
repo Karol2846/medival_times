@@ -6,12 +6,15 @@ export interface Mark {
   startedAt: number;
   revision: number;
   decisions: number;
+  decidedAt: number;
 }
 
 /** Ostatni zapis z sieci, który gra na tym urządzeniu już uwzględnia. */
 export interface Base extends Mark {
   /** `startedAt` gry na urządzeniu, gdy zapis z sieci trwa w niej pod innym numerem. */
   continuedAs?: number;
+  /** Zapis wysłany stąd, na który sieć jeszcze nie odpowiedziała: mógł dojść albo nie. */
+  sent?: Mark;
 }
 
 export interface Merge {
@@ -23,10 +26,10 @@ export interface Merge {
   lost: string | null;
 }
 
-export const markOf = ({ startedAt, revision, decisions }: Mark): Mark => ({ startedAt, revision, decisions });
-type Id = Pick<Mark, "startedAt" | "revision">;
-export const sameMark = (a: Id | null, b: Id | null): boolean =>
-  a?.startedAt === b?.startedAt && a?.revision === b?.revision;
+export const markOf = ({ startedAt, revision, decisions, decidedAt }: Mark): Mark => ({ startedAt, revision, decisions, decidedAt });
+/** Starsza wersja gry gubi `decidedAt`, więc jego brak nie świadczy o różnicy. */
+export const sameMark = (a: Mark | null, b: Mark | null): boolean =>
+  a?.startedAt === b?.startedAt && a?.revision === b?.revision && (!a?.decidedAt || !b?.decidedAt || a.decidedAt === b.decidedAt);
 
 /**
  * Sam upływ czasu da się doliczyć na każdym urządzeniu. Wysyłamy go rzadko, żeby drugie urządzenie
@@ -42,7 +45,7 @@ const KEEP: Merge = { local: null, remote: null, lost: null };
  * który to urządzenie już zna. Dzięki niemu wiadomo, która strona coś zmieniła. Gdy zmieniły obie, wygrywa ta z większą
  * liczbą decyzji gracza, a przy remisie sieć, bo jej stan mógł już zobaczyć inny ekran.
  */
-export function reconcile(localText: string | null, remoteText: string | null, base: Base | null): Merge {
+export function reconcile(localText: string | null, remoteText: string | null, known: Base | null): Merge {
   if (remoteText === null) return usable(read(localText)) ? { ...KEEP, remote: localText } : KEEP;
   if (localText === remoteText) return KEEP;
   const local = read(localText);
@@ -54,29 +57,40 @@ export function reconcile(localText: string | null, remoteText: string | null, b
   if (!usable(remote)) {
     return usable(local)
       ? { ...KEEP, remote: localText, lost: remoteText }
-      : { ...KEEP, local: remoteText };
+      : { ...KEEP, local: remoteText, lost: localText };
   }
   if (!usable(local)) return { ...KEEP, local: remoteText, lost: localText };
 
   const ours = local.save;
   const theirs = remote.save;
+  // Tu brak `decidedAt` musi się zgadzać: lepiej odłożyć zbędną kopię, niż wziąć cudzy zapis za własny.
+  const landed = known?.sent && sameMark(known.sent, theirs) && known.sent.decidedAt === theirs.decidedAt;
+  const base: Base | null = landed ? known.sent! : known;
   if (sameMark(ours, theirs) && sameMark(base, theirs)) {
     // Te same decyzje: różni je tylko czas, który i tak da się doliczyć.
     const ahead = ours.session.state.time - theirs.session.state.time;
     if (ahead >= TIME_PUSH_INTERVAL) return { ...KEEP, remote: localText };
     return ahead < 0 ? { ...KEEP, local: remoteText } : KEEP;
   }
-  if (sameMark(base, ours)) return takeRemote(ours, theirs, remoteText, null);
-  const known = sameMark(base, theirs);
-  if (known && base?.continuedAs === ours.startedAt) return { ...KEEP, remote: localText };
+  const decidedSinceBase = (save: Save) => save.decisions > (base?.startedAt === save.startedAt ? base.decisions : 0);
+  if (sameMark(base, ours)) {
+    // Dalszy ciąg gry nie cofa ani rewizji, ani decyzji. Cofnięty zapis albo inny
+    // o tym samym numerze wysłało urządzenie, które się spóźniło.
+    const sameGame = ours.startedAt === theirs.startedAt;
+    const older = sameGame && (theirs.revision <= ours.revision || theirs.decisions < ours.decisions);
+    if (!older) return takeRemote(ours, theirs, remoteText, null);
+    if (theirs.decisions > ours.decisions) return takeRemote(ours, theirs, remoteText, localText);
+    return takeLocal(ours, theirs, localText!, theirs.decisions > 0 ? remoteText : null);
+  }
+  const isBase = sameMark(base, theirs);
+  if (isBase && base?.continuedAs === ours.startedAt) return { ...KEEP, remote: localText };
   // Druga gra powstaje tylko z konieczności: na nowym urządzeniu bez sieci albo po uszkodzeniu zapisu.
-  if (ours.startedAt !== theirs.startedAt) return takeRemote(ours, theirs, remoteText, localText);
-  if (known) {
+  if (ours.startedAt !== theirs.startedAt) return takeRemote(ours, theirs, remoteText, ours.decisions > 0 ? localText : null);
+  if (isBase) {
     // Niższa rewizja od znanej znaczy, że urządzenie zgubiło nowsze zapisy, więc jego gra jest przestarzała.
     return ours.revision > theirs.revision ? { ...KEEP, remote: localText } : takeRemote(ours, theirs, remoteText, localText);
   }
 
-  const decidedSinceBase = (save: Save) => base?.startedAt !== save.startedAt || save.decisions > base.decisions;
   if (ours.decisions > theirs.decisions) {
     return takeLocal(ours, theirs, localText!, decidedSinceBase(theirs) ? remoteText : null);
   }

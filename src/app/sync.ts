@@ -15,6 +15,7 @@ export interface SyncDeps {
   /** Znacznik ostatniego zapisu z sieci, który gra na urządzeniu już uwzględnia (`Base`). */
   synced: TextSlot;
   keepLost(text: string): void;
+  now(): number;
   later(ms: number, run: () => void): void;
   /** null: gra działa tylko lokalnie. */
   connect: (() => Promise<Remote>) | null;
@@ -25,11 +26,14 @@ export const START_TIMEOUT = 5000;
 /** Seria szybkich akcji idzie do sieci jednym zapisem. */
 export const PUSH_DELAY = 800;
 export const RETRY_DELAY = 15_000;
+/** Tyle czekamy na odpowiedź. Potem zapytanie uznajemy za nieudane, choć wysłany zapis mógł dojść. */
+export const NETWORK_TIMEOUT = 10_000;
+
 /**
  * Magazyn lokalny z kopią w sieci. Gra pisze i czyta od razu z urządzenia,
  * a uzgadnianie z siecią biegnie w tle.
  */
-export function createSync({ local, synced, keepLost, later, connect }: SyncDeps) {
+export function createSync({ local, synced, keepLost, later, now, connect }: SyncDeps) {
   const listeners = new Set<() => void>();
   let remote: Remote | null = null;
   let status: SyncStatus = connect ? "saving" : "local";
@@ -74,8 +78,8 @@ export function createSync({ local, synced, keepLost, later, connect }: SyncDeps
     if (memory !== null) return memoryBase;
     try {
       const base = JSON.parse(synced.read() ?? "null") as Base | null;
-      // Starsze znaczniki nie znały decyzji, tak samo jak starsze zapisy.
-      return base && { ...base, decisions: base.decisions ?? base.revision };
+      // Starsze znaczniki nie znały decyzji ani `decidedAt`, tak samo jak starsze zapisy.
+      return base && { ...base, decisions: base.decisions ?? base.revision, decidedAt: base.decidedAt ?? 0 };
     } catch {
       return null;
     }
@@ -103,8 +107,21 @@ export function createSync({ local, synced, keepLost, later, connect }: SyncDeps
     }
   }
 
+  const limited = <T>(answer: Promise<T>): Promise<T> =>
+    new Promise((resolve, reject) => {
+      later(NETWORK_TIMEOUT, () => reject(new Error("timeout")));
+      answer.then(resolve, reject);
+    });
+
   async function syncOnce(from: Remote): Promise<void> {
-    const remoteText = await from.read();
+    const asked = now();
+    const baseBefore = JSON.stringify(readBase());
+    const remoteText = await limited(from.read());
+    // Urządzenie zasnęło albo druga karta zdążyła coś wysłać, więc odpowiedź może być nieaktualna.
+    if (Math.abs(now() - asked) >= NETWORK_TIMEOUT || JSON.stringify(readBase()) !== baseBefore) {
+      again = true;
+      return;
+    }
     // Od odczytu lokalnego do zapisania znacznika nie ma przerwy, więc żadna akcja gracza nie wpadnie pomiędzy.
     const merge = reconcile(localText(), remoteText, readBase());
     if (merge.lost !== null) keep(merge.lost);
@@ -114,11 +131,16 @@ export function createSync({ local, synced, keepLost, later, connect }: SyncDeps
     const ours = describe(localText());
     if (theirs && ours) {
       const moved = theirs.mark.startedAt !== ours.mark.startedAt;
-      writeBase(moved ? { ...theirs.mark, continuedAs: ours.mark.startedAt } : theirs.mark);
+      const sending = merge.remote === null ? null : decodeSave(merge.remote);
+      writeBase({
+        ...theirs.mark,
+        ...(moved && { continuedAs: ours.mark.startedAt }),
+        ...(sending?.kind === "ok" && { sent: markOf(sending.save) }),
+      });
     }
     if (merge.local !== null) for (const listener of [...listeners]) listener();
     if (merge.remote !== null) {
-      await from.write(merge.remote);
+      await limited(from.write(merge.remote));
       const sent = describe(merge.remote);
       if (sent) writeBase(sent.mark);
     }
@@ -134,7 +156,7 @@ export function createSync({ local, synced, keepLost, later, connect }: SyncDeps
     busy = true;
     try {
       if (!remote) {
-        const found = await connect();
+        const found = await limited(connect());
         found.onChange(() => void sync());
         remote = found;
       }
@@ -142,7 +164,8 @@ export function createSync({ local, synced, keepLost, later, connect }: SyncDeps
         again = false;
         await syncOnce(remote);
       } while (again);
-      status = "saved";
+      // Akcja z czasu wysyłania dopiero czeka na swoją kolej.
+      status = planned ? "saving" : "saved";
     } catch {
       status = "offline";
       retry();
@@ -171,10 +194,10 @@ export function createSync({ local, synced, keepLost, later, connect }: SyncDeps
 
   function noticeWrite(text: string): void {
     if (!remote) return;
-    const now = describe(text);
-    if (!now) return;
-    const decided = !sameMark(now.mark, confirmed?.mark ?? null);
-    if (!decided && now.time - confirmed!.time < TIME_PUSH_INTERVAL) return;
+    const written = describe(text);
+    if (!written) return;
+    const decided = !sameMark(written.mark, confirmed?.mark ?? null);
+    if (!decided && written.time - confirmed!.time < TIME_PUSH_INTERVAL) return;
     if (decided && status === "saved") status = "saving";
     plan();
   }

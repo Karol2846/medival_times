@@ -57,6 +57,7 @@ export async function startBrowserGame(onWaiting: () => void): Promise<BrowserGa
     local,
     synced: slot(SYNCED_KEY),
     keepLost: (text) => copies.add(text, "replaced"),
+    now: host.now,
     later: (ms, run) => void window.setTimeout(run, ms),
     connect: platform ? () => connectRemote(platform) : null,
   });
@@ -66,8 +67,8 @@ export async function startBrowserGame(onWaiting: () => void): Promise<BrowserGa
   window.clearTimeout(waiting);
 
   keepDailyCopies(host, copies, () => readOrNull(sync.store));
-  // Po powrocie do karty drugie urządzenie mogło już grać dalej.
-  host.onVisibilityChange(() => host.isVisible() && sync.refresh());
+  // Po powrocie drugie urządzenie mogło już grać dalej, a przed odejściem ostatnia akcja ma zdążyć do sieci.
+  host.onVisibilityChange(() => sync.refresh());
   const controller = createController({ config: defaultConfig, store: sync.store, host });
   const saves: SaveCenter = {
     status: () => sync.status(),

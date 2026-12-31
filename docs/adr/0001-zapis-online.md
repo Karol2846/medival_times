@@ -6,7 +6,8 @@ Status: przyjęte, 2026-12-31.
 Gra działa jako prywatny artifact na koncie Karola. Zapis trzyma `db` artifactu w dokumencie `data/users/<id>/save`, jako jeden tekst w polu `text` (format z `src/app/save.ts`).
 
 - **Najpierw urządzenie**: kontroler czyta i pisze synchronicznie do `localStorage`, a `src/app/sync.ts` uzgadnia zapis z siecią w tle. Dzięki temu akcje działają od razu i bez internetu.
-- **Uzgadnianie trójstronne**: `src/app/reconcile.ts` porównuje oba zapisy z ostatnim zapisem z sieci, który gra na urządzeniu już uwzględnia (znacznik `medival_times.synced`). Znacznik opisuje zapis leżący w `localStorage`: gdy ten odrzuca nowszy, znacznik też zostaje przy starym, inaczej stary zapis wyglądałby na nowszy od sieci. `db` nie ma transakcji i wygrywa w nim ostatni zapis, dlatego przed każdym wysłaniem czytamy, co jest w sieci.
+- **Uzgadnianie trójstronne**: `src/app/reconcile.ts` porównuje oba zapisy z ostatnim zapisem z sieci, który gra na urządzeniu już uwzględnia (znacznik `medival_times.synced`). Znacznik opisuje zapis leżący w `localStorage`: gdy ten odrzuca nowszy, znacznik też zostaje przy starym, inaczej stary zapis wyglądałby na nowszy od sieci. Zapis wysłany bez potwierdzenia jest w nim osobno (`sent`), bo mógł dojść albo nie. Dalszy ciąg gry nie cofa ani rewizji, ani decyzji, więc cofnięty zapis w sieci pochodzi ze spóźnionego urządzenia i sam trafia do kopii. `db` nie ma transakcji i wygrywa w nim ostatni zapis, dlatego przed każdym wysłaniem czytamy, co jest w sieci.
+- **Równoczesne decyzje**: dwa urządzenia mogą dojść do tej samej rewizji różnymi decyzjami. Rozróżnia je `decidedAt`, chwila ostatniej decyzji. Starsze wersje gry jej nie zapisują, więc jej brak nie oznacza konfliktu.
 - **Podbijanie numeru**: otwarta gra przyjmuje tylko zapis z wyższą rewizją, więc zwycięzca z niższą dostaje wyższą i trafia na obie strony.
 
 ## Skutki

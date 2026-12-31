@@ -40,8 +40,8 @@ export async function connectRemote(platform: Platform): Promise<Remote> {
   return {
     async read() {
       const snapshot = await doc.get();
-      // Stara kopia z przeglądarki nie mówi, co naprawdę jest w sieci.
-      if (snapshot.metadata.fromCache) throw new Error("unconfirmed");
+      // Kopia z przeglądarki ani nasz niepotwierdzony zapis nie mówią, co naprawdę jest w sieci.
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) throw new Error("unconfirmed");
       return textOf(snapshot);
     },
     write: (text) => doc.set({ text }),
