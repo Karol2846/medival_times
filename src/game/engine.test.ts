@@ -397,7 +397,7 @@ describe("kolejka i surowce", () => {
     expect(castleOf(after).constructions[0]).toMatchObject({ startedAt: HOUR, endsAt: 2 * HOUR, level: 1 });
   });
 
-  test("tańsza pozycja nie przeskakuje czekającej, mimo wolnych budowniczych", () => {
+  test("tańsza pozycja nie przeskakuje czekającej, mimo wolnego miejsca na budowę", () => {
     const config = testConfig((c) => {
       setLevel(c, "keep", 3);
       c.buildings.storehouse.cost = { wood: linear(100) };
@@ -425,7 +425,7 @@ describe("kolejka i surowce", () => {
     ]);
   });
 
-  test("ukończony Zamek od razu daje drugiego budowniczego", () => {
+  test("ukończony Zamek od razu pozwala na drugą równoległą budowę", () => {
     const config = testConfig((c) => {
       setLevel(c, "keep", 2);
       c.start.resources = { wood: 900, stone: 900, food: 900, gold: 900 };

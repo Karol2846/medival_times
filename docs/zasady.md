@@ -15,8 +15,9 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 - ✅ Poziom budynku nie przekracza poziomu Zamku. Najwyższy poziom to 30, a murów 17.
 - 🟡 Ulepszany budynek działa w tym czasie na starym poziomie.
 - ✅ Budynki da się **burzyć**: trwa to krótko i zwraca część kosztu.
-  - 🟡 Wraca 50% kosztu wszystkich poziomów, po zakończeniu, nawet ponad pojemność. Kwotę ustala start burzenia. Powód: zmiana balansu nie rusza trwającego burzenia.
-  - 🟡 Trwa 10% czasu budowy obecnego poziomu.
+  - ✅ Wraca 50% kosztu wszystkich poziomów.
+  - 🟡 Zwrot przychodzi po zakończeniu, nawet ponad pojemność. Kwotę ustala start burzenia. Powód: zmiana balansu nie rusza trwającego burzenia.
+  - ✅ Trwa 10% czasu budowy obecnego poziomu.
   - 🟡 Znika cały budynek, a nie jeden poziom, i parcela jest wolna.
   - 🟡 Rusza od razu, poza kolejką i równoległymi budowami. Powód: decyzja o burzeniu nie powinna czekać za budowami.
   - 🟡 Do końca burzenia budynek działa, a przerwanie nic nie kosztuje. Powód: nic nie zostało jeszcze zwrócone.

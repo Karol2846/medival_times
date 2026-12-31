@@ -1,10 +1,10 @@
 # Plan MVP
 
-Status: etapy 1 (config i silnik) i 2 (ekran miasta) zrobione, etap 3 w toku: zostało sprawdzenie na telefonie Karola.
+Status: wszystkie etapy zrobione. Karol potwierdził grę na laptopie i telefonie oraz pobieranie kopii (2026-12-31).
 Pełny opis gry: `koncepcja.md`, szczegółowe zasady: `zasady.md`, pojęcia: `../CONTEXT.md`
 
 ## Co wchodzi?
-- **Miasto**: Zamek, mury, chaty drwala, kamieniarze, farmy, domy i magazyny.
+- **Zamek (osada)**: Zamek, mury, chaty drwala, kamieniarze, farmy, domy i magazyny.
   - Wyznaczone miejsca na budynki.
   - Kilka takich samych budynków dozwolone, poza Zamkiem i murami.
 - **Surowce**: drewno, kamień, żywność, złoto.
@@ -30,7 +30,7 @@ Armia, walka, szpital, mapa, posterunki, obce zamki, zarządcy, stal, tartak, ta
 ## Etapy
 1. **Config i silnik**: surowce, ludność, kolejka, czas offline.
    - Gotowe, gdy testy potwierdzą, że tydzień offline daje ten sam wynik co tydzień z otwartą grą.
-2. **Ekran miasta**: budynki, kolejka, raport, prognoza żywności.
+2. **Ekran zamku**: budynki, kolejka, raport, prognoza żywności.
    - Gotowe, gdy da się wygodnie grać na laptopie i na ekranie wielkości telefonu.
 3. **Strona i zapis online**.
    - Gotowe, gdy gra zaczęta na laptopie da się kontynuować na telefonie.
