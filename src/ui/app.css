@@ -53,5 +53,7 @@
     margin-top: 10px;
     min-height: 0;
     overflow-y: auto;
+    /* Trzyma w środku ukryte teksty dla czytników, które inaczej wydłużają całą stronę. */
+    position: relative;
   }
 }
