@@ -60,7 +60,7 @@ describe("przerywanie i anulowanie", () => {
     expect(building.resources.wood).toBe(toUnits(90));
     const { state } = advance(building, HOUR - 1, config);
     const { id } = castleOf(state).constructions[0]!;
-    const result = unwrap(cancel(state, 1, id, config));
+    const result = unwrap(cancel(state, 1, [id], config));
     expect(result.state.resources.wood).toBe(state.resources.wood + toUnits(10));
     expect(result.state.resources.stone).toBe(state.resources.stone + toUnits(10));
     expect(castleOf(result.state).constructions).toEqual([]);
@@ -74,7 +74,7 @@ describe("przerywanie i anulowanie", () => {
     });
     const { state } = advance(build(createGame(full), full, [4, "farm"]), 5 * DAY, full);
     expect(state.resources.wood).toBe(storageCapacity(full, state));
-    const refunded = unwrap(cancel(state, 1, castleOf(state).constructions[0]!.id, full)).state;
+    const refunded = unwrap(cancel(state, 1, [castleOf(state).constructions[0]!.id], full)).state;
     expect(refunded.resources.wood).toBe(toUnits(1010));
     const later = advance(refunded, 6 * DAY, full).state;
     expect(later.resources.wood).toBe(toUnits(1010));
@@ -84,7 +84,7 @@ describe("przerywanie i anulowanie", () => {
   test("zwraca zapłacony koszt mimo zmiany balansu w trakcie budowy", () => {
     const state = build(createGame(config), config, [4, "farm"]);
     const expensive = testConfig((c) => (c.buildings.farm.cost = { wood: { base: 500, exponent: 1 } }));
-    const { resources } = unwrap(cancel(state, 1, castleOf(state).constructions[0]!.id, expensive)).state;
+    const { resources } = unwrap(cancel(state, 1, [castleOf(state).constructions[0]!.id], expensive)).state;
     expect(resources).toEqual(createGame(config).resources);
   });
 
@@ -94,7 +94,7 @@ describe("przerywanie i anulowanie", () => {
       ["keep", "keep"], [2, "farm"], [4, "storehouse"], ["walls", "walls"], [5, "house"],
     );
     const keep = castleOf(state).constructions[0]!;
-    const result = unwrap(cancel(state, 1, keep.id, config));
+    const result = unwrap(cancel(state, 1, [keep.id], config));
     expect(result.dropped.map((q) => q.type)).toEqual(["farm", "walls", "house"]);
     expect(castleOf(result.state).constructions.map((c) => c.type)).toEqual(["storehouse"]);
     expect(castleOf(result.state).queue).toEqual([]);
@@ -102,16 +102,26 @@ describe("przerywanie i anulowanie", () => {
 
   test("usunięcie pozycji z kolejki nic nie zwraca i nie rusza trwającej budowy", () => {
     const state = build(createGame(config), config, ["keep", "keep"], [2, "farm"], [4, "house"]);
-    const result = unwrap(cancel(state, 1, castleOf(state).queue[0]!.id, config));
+    const result = unwrap(cancel(state, 1, [castleOf(state).queue[0]!.id], config));
     expect(result.dropped).toEqual([]);
     expect(queueTypes(result.state)).toEqual(["house"]);
     expect(result.state.resources).toEqual(state.resources);
     expect(castleOf(result.state).constructions).toEqual(castleOf(state).constructions);
   });
 
+  test("usuwa kilka pozycji naraz, a w dropped podaje tylko te, o które nikt nie prosił", () => {
+    const state = build(createGame(config), config, ["keep", "keep"], [2, "farm"], ["walls", "walls"], [4, "house"]);
+    const [keep] = castleOf(state).constructions;
+    const [farm, walls] = castleOf(state).queue;
+    const result = unwrap(cancel(state, 1, [keep!.id, farm!.id, 999], config));
+    // Mury potrzebują Zamku 2, a dom może stanąć i bez niego.
+    expect(result.dropped).toEqual([walls]);
+    expect(castleOf(result.state).constructions.map((c) => c.type)).toEqual(["house"]);
+  });
+
   test("nieznana pozycja", () => {
     const state = createGame(config);
-    expect(errorOf(cancel(state, 1, 99, config))).toBe("unknownItem");
+    expect(errorOf(cancel(state, 1, [99], config))).toBe("unknownItem");
     expect(errorOf(moveInQueue(state, 1, 99, 0, config))).toBe("unknownItem");
   });
 });
@@ -214,7 +224,7 @@ describe("burzenie", () => {
 
   test("przerwanie niczego nie zwraca i usuwa to, co miało stanąć w tym miejscu", () => {
     const state = build(unwrap(demolish(start, 1, 4, rich)).state, rich, [4, "storehouse"], [2, "farm"]);
-    const result = unwrap(cancel(state, 1, castleOf(state).demolitions[0]!.id, rich));
+    const result = unwrap(cancel(state, 1, [castleOf(state).demolitions[0]!.id], rich));
     expect(result.dropped.map((q) => q.type)).toEqual(["storehouse"]);
     expect(castleOf(result.state).demolitions).toEqual([]);
     // Zablokowana farma rusza od razu, więc ubywa tylko jej koszt.
@@ -321,7 +331,7 @@ test.each(Array.from({ length: 40 }, (_, i) => i + 1))("losowe akcje zachowują 
       run = (s) => moveInQueue(s, 1, id, to, config);
     } else {
       const id = pick(random, ids);
-      run = (s) => cancel(s, 1, id, config);
+      run = (s) => cancel(s, 1, [id], config);
     }
     const result = run(state);
     expect(run(sliced)).toEqual(result);

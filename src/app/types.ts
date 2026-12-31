@@ -45,11 +45,12 @@ export interface GameController {
   subscribe(listener: (view: GameView) => void): () => void;
   /** Dodaje do `count` poziomów naraz. Błąd tylko wtedy, gdy nie wszedł żaden. */
   enqueue(place: Place, type: BuildingType, count: number): ActionFeedback;
-  /** Wszystkie pozycje kolejki w nowej kolejności. */
-  reorderQueue(itemIds: readonly number[]): ActionFeedback;
+  /** Przesuwa sąsiednie pozycje kolejki przed `beforeId` (null: na koniec), a gdy się nie da, najbliżej, jak można. */
+  move(itemIds: readonly number[], beforeId: number | null): ActionFeedback;
   /** Zaczyna burzyć budynek w tym miejscu. Przerywa to `cancel` z id burzenia. */
   demolish(place: Place): ActionFeedback;
-  cancel(itemId: number): ActionFeedback;
+  /** Usuwa pozycje kolejki, przerywa budowy albo burzenia. Podane razem to jedna decyzja. */
+  cancel(itemIds: readonly number[]): ActionFeedback;
   dismissReport(): void;
   /** Zastępuje grę wcześniejszą kopią zapisu. false: tekst nie jest zdrowym zapisem albo obecnej gry nie wolno nadpisać. */
   restore(text: string): boolean;

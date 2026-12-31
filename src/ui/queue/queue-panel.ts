@@ -1,4 +1,4 @@
-import type { ActionFeedback, GameController, GameView } from "../../app/types";
+import type { GameController, GameView } from "../../app/types";
 import { findCastle, levelAt, parallelBuilds } from "../../game/rules";
 import { RESOURCES, type Castle, type Construction, type QueueItem } from "../../game/types";
 import type { SceneArt } from "../art/types";
@@ -8,7 +8,7 @@ import { ACTION_ERRORS, BUILDING_NAMES, RESOURCE_NAMES } from "../texts";
 import { el, icon, setAttr, setText, syncChildren } from "../dom";
 import { groupQueue, lastEnd, levelsOf, type QueueGroup } from "./groups";
 import { buildingLabel, levelsLabel, listAmounts, listBuilds, plotLabel, sentence, type BuiltLevel } from "./labels";
-import { affectedItems, moveTarget, planMove, planRemoval, type Direction } from "./moves";
+import { affectedItems, moveTarget, planRemoval, type Direction } from "./moves";
 import { createPicture } from "./picture";
 import "./queue.css";
 import { stallReason } from "./stall";
@@ -60,14 +60,12 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
   let expanded = new Set<number>();
   let groups: QueueGroup[] = [];
   let pending: Pending | null = null;
-  /** Seria usunięć to dla gracza jedna zmiana, więc panel nie rysuje stanów pośrednich. */
-  let busy = false;
 
   const castleIn = (view: GameView): Castle | undefined => findCastle(view.state, view.castleId);
 
   function render(view: GameView): void {
     const castle = castleIn(view);
-    if (busy || !castle) return;
+    if (!castle) return;
     const focused = document.activeElement;
     const hadFocus = focused !== null && root.contains(focused);
     const now = view.state.time;
@@ -118,25 +116,13 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
     }
   }
 
-  function applyMove(ids: number[], beforeId: number | null): ActionFeedback {
-    // Tuż przed ruchem mogła ruszyć budowa i zmienić kolejkę, wtedy liczymy od nowa.
-    for (let attempt = 0; ; attempt++) {
-      const castle = castleIn(controller.view);
-      if (!castle) return { ok: false, error: "unknownCastle" };
-      const plan = planMove(castle, ids, beforeId, controller.view.config);
-      if (!plan.ok) return plan;
-      const result = controller.reorderQueue(plan.order);
-      if (result.ok || attempt > 0) return result;
-    }
-  }
-
   function move(group: QueueGroup, direction: Direction, itemId: number | undefined, button: HTMLElement): void {
     const beforeId = moveTarget(groups, groups.indexOf(group), direction);
     if (beforeId === undefined) return;
     const ids = affectedItems(group, direction, itemId);
     const top = button.getBoundingClientRect().top;
     pending = null;
-    const result = applyMove(ids, beforeId);
+    const result = controller.move(ids, beforeId);
     render(controller.view);
     if (!result.ok) {
       notify(`Nie da się tak przestawić. ${ACTION_ERRORS[result.error]}`);
@@ -207,27 +193,15 @@ export function createQueuePanel(art: SceneArt, controller: GameController, noti
     // Pozycja mogła w międzyczasie ruszyć: zgoda na usunięcie z kolejki nie przerywa budowy.
     const items: QueueItem[] = (kind === "queue" ? castle.queue : castle.constructions).filter((i) => ids.includes(i.id));
     const rowIndex = groups.findIndex((g) => g.items.some((i) => ids.includes(i.id)));
-    const { order } = planRemoval(before.state, before.castleId, items.map((i) => i.id), before.config);
-    const removed = new Set<number>();
-    const dropped: QueueItem[] = [];
     pending = null;
-    busy = true;
-    try {
-      for (const id of order) {
-        const result = controller.cancel(id);
-        if (!result.ok) continue;
-        removed.add(id);
-        dropped.push(...result.dropped);
-      }
-    } finally {
-      busy = false;
-    }
+    const result = controller.cancel(items.map((i) => i.id));
     render(controller.view);
 
-    if (removed.size === 0) notify(ACTION_ERRORS.unknownItem);
+    if (!result.ok) notify(ACTION_ERRORS[result.error]);
     else {
-      const list = listBuilds(describe(items.filter((i) => removed.has(i.id)), before));
+      const list = listBuilds(describe(items, before));
       const main = kind === "queue" ? `Usunięto: ${list}.` : `Przerwano: ${list}. Cały koszt wrócił.`;
+      const { dropped } = result;
       notify(dropped.length > 0 ? `${main} Razem z tym wypadło z kolejki: ${listBuilds(describe(dropped, before))}.` : main);
     }
     const neighbour = kind === "queue" ? groups[Math.min(rowIndex, groups.length - 1)] : undefined;

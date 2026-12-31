@@ -35,7 +35,7 @@ export function demolishQuestion({ state, castleId, config }: GameView, place: P
 
 /** Pytanie przed przerwaniem burzenia; null, gdy nic przez to nie przepadnie i pytać nie trzeba. */
 export function interruptQuestion({ state, castleId, config }: GameView, { id }: Demolition): string | null {
-  const result = cancel(state, castleId, id, config);
+  const result = cancel(state, castleId, [id], config);
   if (!result.ok || result.dropped.length === 0) return null;
   return `Przerwać burzenie? Budynek zostanie, więc to, co miało stanąć na jego miejscu, się nie zmieści.${droppedText(result.dropped.length)}`;
 }
@@ -95,7 +95,7 @@ export function createDemolition(controller: GameController, notify: Notify, ren
     if (place === null) return;
     const demolition = running(controller.view);
     if (demolition) {
-      report(controller.cancel(demolition.id), `Przerwano burzenie: ${buildingLabel(demolition.type, place)}.`);
+      report(controller.cancel([demolition.id]), `Przerwano burzenie: ${buildingLabel(demolition.type, place)}.`);
       return;
     }
     const building = findCastle(controller.view.state, controller.view.castleId)?.buildings.find((b) => b.place === place);
