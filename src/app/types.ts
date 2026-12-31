@@ -16,7 +16,7 @@ export interface GameView {
   config: GameConfig;
   state: GameState;
   castleId: number;
-  /** Czas gry, w którym zacznie się głód; null, gdy nie grozi w ciągu 14 dni. Gdy głód trwa: `state.time`. */
+  /** Czas gry, w którym zacznie się głód; null, gdy nie grozi w horyzoncie prognozy. Gdy głód trwa: `state.time`. */
   hungerAt: number | null;
   /** Według id: trwające budowy i pozycje kolejki. */
   plan: ReadonlyMap<number, PlannedBuild>;

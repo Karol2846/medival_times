@@ -44,6 +44,10 @@ export function demolitionRefund(config: GameConfig, type: BuildingType, level: 
 export const demolitionDuration = (config: GameConfig, type: BuildingType, level: number): number =>
   Math.max(1, Math.round(buildDuration(config, type, level) * config.demolition.durationShare));
 
+/** Zwrot za przerwaną budowę, w jednostkach wewnętrznych. */
+export const cancelRefund = (config: GameConfig, { paid }: Construction): Amounts =>
+  mapAmounts((r) => Math.floor(paid[r] * config.cancelRefundShare));
+
 export const buildingAt = (castle: Castle, place: Place): Building | undefined =>
   castle.buildings.find((b) => b.place === place);
 

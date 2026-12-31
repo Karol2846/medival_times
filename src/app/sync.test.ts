@@ -4,6 +4,7 @@ import { DAY, HOUR, MINUTE } from "../game/units";
 import { connectRemote } from "./claude";
 import { createController, TICK_INTERVAL } from "./controller";
 import { createCopies, keepDailyCopies } from "./copies";
+import { TIME_PUSH_INTERVAL } from "./reconcile";
 import { createSync, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
 import { fakeDevice } from "./testing";
 import type { TextSlot } from "./types";
@@ -134,7 +135,7 @@ describe("dwa urządzenia", () => {
     (await world.device().open()).start();
     await world.pass(3000);
     const before = world.writes;
-    await world.pass(20 * MINUTE);
+    await world.pass(5 * TIME_PUSH_INTERVAL);
     expect(world.writes - before).toBeLessThanOrEqual(6);
   });
 });

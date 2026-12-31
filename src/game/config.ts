@@ -1,5 +1,5 @@
 import type { Amounts, Building, BuildingType, PopulationTrend, Resource } from "./types";
-import { HOUR, MINUTE } from "./units";
+import { DAY, HOUR, MINUTE } from "./units";
 
 /** Wartość na danym poziomie: base * level^exponent, zaokrąglona do całości. */
 export interface Curve {
@@ -30,9 +30,14 @@ export interface GameConfig {
   housing: Curve;
   /** Liczba równoległych budów od danego poziomu Zamku, rosnąco. */
   parallelBuilds: { keepLevel: number; builds: number }[];
+  /** Część zapłaconego kosztu, która wraca po przerwaniu budowy. */
+  cancelRefundShare: number;
   /** Burzenie: część kosztu wszystkich poziomów, która wraca, i część czasu budowy obecnego poziomu. */
   demolition: { refundShare: number; durationShare: number };
-  /** Parcele: `initial` przy murach na poziomie 1, potem `perWallLevel` za poziom, do `max`. */
+  /**
+   * Parcele: `initial` przy murach na poziomie 1, potem `perWallLevel` za poziom, do `max`.
+   * `max` najwyżej 24, bo tyle miejsc ma rysunek, a najwyższy poziom murów ma do niego dochodzić.
+   */
   plots: { initial: number; perWallLevel: number; max: number };
   population: {
     /** Na osobę na godzinę, liczby całkowite. */
@@ -45,6 +50,10 @@ export interface GameConfig {
     /** Zapas żywności (w godzinach jedzenia), przy którym ludzie przybywają mimo zbyt małych farm. */
     reserveHours: number;
   };
+  /** Prognoza żywności, w ms: jak daleko patrzy i na ile przed głodem ostrzega wyraźniej oraz najmocniej. */
+  forecast: { horizon: number; warnWithin: number; urgentWithin: number };
+  /** O tyle (ms) mogą się różnić zegary urządzeń. Bardziej cofnięty zegar był źle ustawiony. */
+  clockDrift: number;
   /** Od tak długiej nieobecności (ms) gracz dostaje raport. */
   reportAfter: number;
   start: {
@@ -99,6 +108,7 @@ export const defaultConfig: GameConfig = {
     { keepLevel: 10, builds: 4 },
     { keepLevel: 15, builds: 5 },
   ],
+  cancelRefundShare: 1,
   demolition: { refundShare: 0.5, durationShare: 0.1 },
   plots: { initial: 8, perWallLevel: 1, max: 24 },
   population: {
@@ -111,6 +121,8 @@ export const defaultConfig: GameConfig = {
     minShare: 0.5,
     reserveHours: 24,
   },
+  forecast: { horizon: 14 * DAY, warnWithin: 7 * DAY, urgentWithin: DAY },
+  clockDrift: DAY,
   reportAfter: 5 * MINUTE,
   start: {
     resources: { wood: 1200, stone: 1200, food: 500, gold: 350 },

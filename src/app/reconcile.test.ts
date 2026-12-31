@@ -96,8 +96,9 @@ describe("obie strony mają zapis", () => {
 
   test("sam czas idzie do sieci dopiero, gdy uzbiera się kilka minut", () => {
     const base = mark(1, 3);
-    expect(reconcile(save(1, 3, MINUTE), save(1, 3), base)).toEqual(nothing);
-    const later = save(1, 3, 5 * MINUTE);
+    const enough = Math.ceil(TIME_PUSH_INTERVAL);
+    expect(reconcile(save(1, 3, enough - 1), save(1, 3), base)).toEqual(nothing);
+    const later = save(1, 3, enough);
     expect(reconcile(later, save(1, 3), base)).toEqual({ ...nothing, remote: later });
     expect(reconcile(save(1, 3), later, base)).toEqual({ ...nothing, local: later });
   });

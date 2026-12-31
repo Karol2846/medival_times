@@ -2,7 +2,7 @@ import { demolish, enqueue, reorderQueue, type ActionResult } from "./actions";
 import type { BuildingConfig, Curve, GameConfig } from "./config";
 import { advance, createGame } from "./engine";
 import { BUILDING_TYPES, type BuildTarget, type Castle, type GameEvent, type GameState, type Outcome, type Place } from "./types";
-import { HOUR, MINUTE } from "./units";
+import { DAY, HOUR, MINUTE } from "./units";
 
 export const linear = (base: number): Curve => ({ base, exponent: 1 });
 
@@ -31,6 +31,7 @@ export function testConfig(change: (config: GameConfig) => void = () => {}): Gam
       { keepLevel: 1, builds: 1 },
       { keepLevel: 3, builds: 2 },
     ],
+    cancelRefundShare: 1,
     demolition: { refundShare: 0.5, durationShare: 0.1 },
     plots: { initial: 5, perWallLevel: 2, max: 8 },
     population: {
@@ -43,6 +44,8 @@ export function testConfig(change: (config: GameConfig) => void = () => {}): Gam
       minShare: 0.2,
       reserveHours: 10,
     },
+    forecast: { horizon: 14 * DAY, warnWithin: 7 * DAY, urgentWithin: DAY },
+    clockDrift: DAY,
     reportAfter: 5 * MINUTE,
     start: {
       resources: { wood: 100, stone: 100, food: 100, gold: 100 },
