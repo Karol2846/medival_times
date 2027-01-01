@@ -1,4 +1,4 @@
-import type { SaveCenter, SaveCopy, SaveFile } from "../../app/types";
+import type { RestoreResult, SaveCenter, SaveCopy, SaveFile } from "../../app/types";
 import type { Component, Notify } from "../component";
 import { button, el, setText, syncChildren } from "../dom";
 import { createQuestion } from "../question";
@@ -6,6 +6,12 @@ import { COPY_REASONS, SYNC_STATUS } from "../texts";
 import "./save.css";
 
 const DATE = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+const RESTORE_MESSAGES: Record<RestoreResult, string> = {
+  restored: "Przywrócono grę z kopii.",
+  notKept: "Nie udało się odłożyć obecnej gry, więc nic się nie zmieniło. Najpierw pobierz kopię zapisu do pliku.",
+  failed: "Nie udało się przywrócić tej kopii.",
+};
 
 /** Stan zapisu pod kolejką i okno z kopiami. */
 export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
@@ -110,8 +116,7 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
     if (chosen === null) return;
     // Najpierw zamknięcie: przywrócenie potrafi otworzyć raport, a po nim focus ma wrócić na stronę.
     dialog.close();
-    const restored = saves.restore(chosen);
-    notify(restored ? "Przywrócono grę z kopii." : "Nie udało się przywrócić tej kopii.");
+    notify(RESTORE_MESSAGES[saves.restore(chosen)]);
   }
 
   download.addEventListener("click", async () => {

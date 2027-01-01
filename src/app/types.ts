@@ -52,6 +52,11 @@ export interface GameController {
   /** Usuwa pozycje kolejki, przerywa budowy albo burzenia. Podane razem to jedna decyzja. */
   cancel(itemIds: readonly number[]): ActionFeedback;
   dismissReport(): void;
+  /**
+   * Bieżąca gra jako tekst zapisu, razem z decyzjami, których przeglądarka nie przyjęła. Gdy w magazynie leży
+   * nowsza gra albo zapis z nowszej wersji, to jego tekst. Niczego nie zmienia.
+   */
+  current(): string;
   /** Zastępuje grę wcześniejszą kopią zapisu. false: tekst nie jest zdrowym zapisem albo obecnej gry nie wolno nadpisać. */
   restore(text: string): boolean;
 }
@@ -84,13 +89,17 @@ export interface SaveCopy {
 
 export type SaveFile = (filename: string, text: string) => Promise<"saved" | "declined" | "failed">;
 
+/** notKept: obecnej gry nie udało się odłożyć do kopii, więc nic się nie zmieniło; failed: tej kopii nie da się przywrócić. */
+export type RestoreResult = "restored" | "notKept" | "failed";
+
 /** Wszystko, co gracz może zrobić ze swoim zapisem. */
 export interface SaveCenter {
   status(): SyncStatus;
   /** Kopie z tego urządzenia, od najnowszej. */
   copies(): SaveCopy[];
   current(): string | null;
-  restore(text: string): boolean;
+  /** Najpierw odkłada obecną grę do kopii. */
+  restore(text: string): RestoreResult;
   /** null: w tym miejscu nie da się pobrać pliku. */
   download(): Promise<SaveFile | null>;
 }

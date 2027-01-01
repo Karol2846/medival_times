@@ -1,7 +1,7 @@
 import { defaultConfig } from "../game/config";
 import { createController, type Host } from "./controller";
 import { connectDownloads, connectRemote, getPlatform } from "./claude";
-import { createCopies, keepDailyCopies } from "./copies";
+import { createCopies, keepDailyCopies, restoreCopy } from "./copies";
 import type { SaveStore } from "./save";
 import { createSync } from "./sync";
 import type { GameController, SaveCenter, SaveFile, TextSlot } from "./types";
@@ -73,13 +73,8 @@ export async function startBrowserGame(onWaiting: () => void): Promise<BrowserGa
   const saves: SaveCenter = {
     status: () => sync.status(),
     copies: () => copies.list(),
-    current: () => readOrNull(sync.store),
-    restore(text) {
-      const before = readOrNull(sync.store);
-      if (!controller.restore(text)) return false;
-      if (before !== null) copies.add(before, "beforeRestore");
-      return true;
-    },
+    current: () => controller.current(),
+    restore: (text) => restoreCopy(text, controller, copies, sync.store),
     download: platform ? () => connectDownloads(platform) : async () => saveWithLink,
   };
   return { controller, saves };
