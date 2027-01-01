@@ -10,7 +10,7 @@ import type { GameEvent, GameState, QueueItem } from "../game/types";
 import { MINUTE } from "../game/units";
 import { mergeReports } from "./mergeReports";
 import { planBuilds } from "./plan";
-import { decodeSave, encodeSave, loadSave, type Loaded, type SaveStore } from "./save";
+import { decodeSave, encodeSave, loadSave, type Loaded, type Save, type SaveStore } from "./save";
 import type { ActionFeedback, GameController, GameProblem, GameView, PlannedBuild } from "./types";
 
 export const TICK_INTERVAL = 1000;
@@ -73,16 +73,22 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     return found;
   }
 
-  /** Przejmuje zapis z magazynu, jeśli jest nowszy niż ta gra. */
-  function adoptNewer(found: Loaded = look()): boolean {
-    if (found.kind !== "ok") return false;
-    const { save } = found;
+  /** Czy ta gra ustępuje zapisowi z magazynu. */
+  function compare(save: Save) {
     // Przy tej samej rewizji stany różni tylko upływ czasu. Późniejszy mówi, że gracz był w drugiej karcie.
     const sameGame = save.startedAt === startedAt;
     const sameButLater = sameGame && save.revision === revision && !dirty && save.session.state.time > session.state.time;
     // Karta ze starszą grą ma zwykle wyższą rewizję, a i tak musi ustąpić nowszej grze.
     const isNewer = sameGame ? save.revision > revision : revision === 0 || save.startedAt > startedAt;
-    if (!isNewer && !sameButLater) return false;
+    return { sameGame, sameButLater, yields: isNewer || sameButLater };
+  }
+
+  /** Przejmuje zapis z magazynu, jeśli jest nowszy niż ta gra. */
+  function adoptNewer(found: Loaded = look()): boolean {
+    if (found.kind !== "ok") return false;
+    const { save } = found;
+    const { sameGame, sameButLater, yields } = compare(save);
+    if (!yields) return false;
     if (!sameGame) startedOver = false;
     startedAt = save.startedAt;
     shown = sameButLater ? (shown ?? save.report) : save.report;
@@ -97,6 +103,11 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     return true;
   }
 
+  // Sam upływ czasu nie podnosi rewizji, więc bezczynne karty się nie przebijają.
+  const nextRevision = (): number => (dirty ? revision + 1 : revision);
+  const encode = (): string =>
+    encodeSave({ startedAt, revision: nextRevision(), decisions, decidedAt, session, report: running });
+
   function save(): void {
     lastSave = host.now();
     const found = look();
@@ -105,14 +116,13 @@ export function createController({ config, store, host }: ControllerDeps): GameC
       return;
     }
     if (found.kind === "newerVersion" || found.kind === "unavailable") return;
-    // Sam upływ czasu nie podnosi rewizji, więc bezczynne karty się nie przebijają.
-    const next = dirty ? revision + 1 : revision;
+    const next = nextRevision();
     try {
       if (found.kind === "corrupted" && found.text !== backedUp) {
         store.backup(found.text);
         backedUp = found.text;
       }
-      store.write(encodeSave({ startedAt, revision: next, decisions, decidedAt, session, report: running }));
+      store.write(encode());
       revision = next;
       dirty = false;
       unavailable = false;
@@ -264,6 +274,12 @@ export function createController({ config, store, host }: ControllerDeps): GameC
       }),
     demolish: (place) => act((state, castleId) => single(demolish(state, castleId, place, config))),
     cancel: (itemIds) => act((state, castleId) => single(cancel(state, castleId, itemIds, config))),
+    current() {
+      // Nie przez `look`, bo samo odczytanie nie może niczego zmienić.
+      const found = loadSave(store);
+      const fromStore = found.kind === "newerVersion" || (found.kind === "ok" && compare(found.save).yields);
+      return (fromStore ? store.read() : null) ?? encode();
+    },
     restore(text) {
       const found = decodeSave(text);
       if (found.kind !== "ok") return false;

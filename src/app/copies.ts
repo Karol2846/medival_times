@@ -1,7 +1,7 @@
 import { DAY, HOUR } from "../game/units";
-import { decodeSave } from "./save";
+import { decodeSave, loadSave, type SaveStore } from "./save";
 import type { Host } from "./controller";
-import type { CopyReason, SaveCopy, TextSlot } from "./types";
+import type { CopyReason, GameController, RestoreResult, SaveCopy, TextSlot } from "./types";
 
 /** Osobne limity, żeby seria przywróceń nie wypchnęła kopii z poprzednich dni. */
 const LIMITS: Record<CopyReason, number> = { daily: 3, replaced: 3, beforeRestore: 3 };
@@ -19,14 +19,17 @@ export function createCopies(slot: TextSlot, now: () => number) {
     }
   }
 
-  function add(text: string, reason: CopyReason): void {
+  /** false: kopii nie udało się odłożyć. */
+  function add(text: string, reason: CopyReason): boolean {
     // Uszkodzony tekst tylko zająłby miejsce kopii, którą da się przywrócić.
-    if (decodeSave(text).kind !== "ok") return;
+    if (decodeSave(text).kind !== "ok") return false;
     const copies = withinLimits([{ at: now(), reason, text }, ...all()]);
     try {
       slot.write(JSON.stringify(copies));
+      return true;
     } catch {
       // Brak miejsca albo zablokowany magazyn. Gra zgłasza to sama przy zwykłym zapisie.
+      return false;
     }
   }
 
@@ -49,6 +52,23 @@ export function keepDailyCopies(host: Host, copies: ReturnType<typeof createCopi
   keep();
   host.every(HOUR, keep);
   host.onVisibilityChange(() => host.isVisible() && keep());
+}
+
+/** Zastępuje grę kopią, ale dopiero gdy obecna jest odłożona. Gry bez żadnej decyzji nie ma co chronić. */
+export function restoreCopy(
+  text: string,
+  controller: Pick<GameController, "current" | "restore">,
+  copies: ReturnType<typeof createCopies>,
+  store: SaveStore,
+): RestoreResult {
+  // Zły plik nie może zostawić zbędnej kopii.
+  if (decodeSave(text).kind !== "ok") return "failed";
+  // Może tam leżeć gra, której nie widać.
+  if (loadSave(store).kind === "unavailable") return "notKept";
+  const current = controller.current();
+  const found = decodeSave(current);
+  if (found.kind === "ok" && !copies.add(current, "beforeRestore") && found.save.decisions > 0) return "notKept";
+  return controller.restore(text) ? "restored" : "failed";
 }
 
 /** Oczekuje kopii od najnowszej. */

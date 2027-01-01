@@ -1,9 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { testConfig } from "../game/testing";
 import { DAY, HOUR, MINUTE } from "../game/units";
+import { startBrowserGame } from "./browser";
 import { connectRemote } from "./claude";
 import { createController, TICK_INTERVAL } from "./controller";
-import { createCopies, keepDailyCopies } from "./copies";
+import { createCopies, keepDailyCopies, restoreCopy } from "./copies";
 import { TIME_PUSH_INTERVAL } from "./reconcile";
 import { createSync, NETWORK_TIMEOUT, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
 import { fakeDevice } from "./testing";
@@ -610,7 +611,186 @@ describe("kopie", () => {
     playDays("druga pod nowym numerem", 1);
     expect(kept()).toEqual(["druga pod nowym numerem", "druga", "pierwsza"]);
   });
+
+  test.each(["kopii", "gry i kopii"])("przywracanie nic nie zmienia, gdy obecnej gry nie da się odłożyć: brak miejsca dla %s", (blocked) => {
+    const { device, tab, game, slot, restore } = restoring();
+    const copy = device.data.get("medival_times.save")!;
+    game.enqueue("keep", "keep", 2);
+    const before = { state: game.view.state, save: device.data.get("medival_times.save") };
+    slot.writeFails = true;
+    device.writeFails = blocked === "gry i kopii";
+    expect(restore(copy)).toBe("notKept");
+    expect(game.view.state).toEqual(before.state);
+    expect(tab.store.read()).toBe(before.save);
+  });
+
+  test("przywracanie nic nie zmienia, gdy obecnej gry nie da się nawet odczytać", () => {
+    const { device, game, restore } = restoring();
+    const copy = device.data.get("medival_times.save")!;
+    game.enqueue("keep", "keep", 2);
+    device.readFails = true;
+    expect(restore(copy)).toBe("notKept");
+    expect(queue(game)).toBe(2);
+  });
+
+  test("zły plik nie zostawia kopii ani nie obwinia miejsca na urządzeniu", () => {
+    const { copies, slot, restore } = restoring();
+    expect(restore("{zepsuty")).toBe("failed");
+    expect(copies.list()).toEqual([]);
+    slot.writeFails = true;
+    expect(restore("{zepsuty")).toBe("failed");
+  });
+
+  test.each([null, "{zepsuty"])("gdy gra nie ma żadnej decyzji, przywracanie działa mimo braku miejsca na kopie: %s", (current) => {
+    const copy = playedElsewhere(1);
+    const { device, game, slot, restore } = restoring();
+    if (current === null) device.data.delete("medival_times.save");
+    else device.data.set("medival_times.save", current);
+    slot.writeFails = true;
+    expect(restore(copy)).toBe("restored");
+    expect(queue(game)).toBe(1);
+  });
+
+  test.each([null, "{zepsuty"])("decyzje z otwartej gry nie giną, gdy w magazynie nie ma zdrowego zapisu: %s", (current) => {
+    const copy = playedElsewhere(1);
+    const { device, game, slot, restore } = restoring();
+    game.enqueue("keep", "keep", 2);
+    if (current === null) device.data.delete("medival_times.save");
+    else device.data.set("medival_times.save", current);
+    slot.writeFails = true;
+    expect(restore(copy)).toBe("notKept");
+    expect(queue(game)).toBe(2);
+  });
+
+  test("przywracanie nic nie zmienia, gdy przeglądarka od startu niczego nie zapisuje, a gracz już grał", () => {
+    const copy = playedElsewhere(1);
+    const { game, copies, restore } = restoring({ writeFails: true });
+    game.enqueue("keep", "keep", 2);
+    const before = game.view.state;
+    expect(restore(copy)).toBe("notKept");
+    expect(game.view.state).toEqual(before);
+    expect(copies.list()).toEqual([]);
+  });
+
+  test("kopia sprzed przywrócenia ma też decyzje, których przeglądarka nie zapisała", () => {
+    const copy = playedElsewhere(1);
+    const { device, game, copies, restore } = restoring();
+    device.writeFails = true;
+    game.enqueue("keep", "keep", 2);
+    expect(restore(copy)).toBe("restored");
+    expect(queue(game)).toBe(1);
+    expect(restore(copies.list()[0]!.text)).toBe("restored");
+    expect(queue(game)).toBe(2);
+  });
+
+  test("do kopii trafia nowsza gra z drugiej karty, a nie ta, która jej ustępuje", () => {
+    const copy = playedElsewhere(1);
+    const { device, tab, game, copies, restore } = restoring();
+    tab.setVisible(false);
+    device.writeFails = true;
+    game.enqueue("keep", "keep", 2);
+    device.writeFails = false;
+    const other = device.openTab();
+    createController({ config, store: other.store, host: other.host }).enqueue("keep", "keep", 3);
+    expect(restore(copy)).toBe("restored");
+    expect(copies.list()).toHaveLength(1);
+    expect(restore(copies.list()[0]!.text)).toBe("restored");
+    expect(queue(game)).toBe(3);
+  });
+
+  test("zapisu z nowszej wersji gry przywracanie nie nadpisuje ani nie odkłada", () => {
+    const copy = playedElsewhere(1);
+    const { device, game, copies, restore } = restoring();
+    game.enqueue("keep", "keep", 2);
+    device.data.set("medival_times.save", '{"format":2}');
+    expect(restore(copy)).toBe("failed");
+    expect(device.data.get("medival_times.save")).toBe('{"format":2}');
+    expect(copies.list()).toEqual([]);
+  });
+
+  test("da się przywrócić kopię, która przez odłożenie obecnej gry wypada z listy", () => {
+    const { device, game, copies, restore } = restoring();
+    for (let i = 0; i < 3; i++) {
+      copies.add(device.data.get("medival_times.save")!, "beforeRestore");
+      game.enqueue("keep", "keep", 1);
+    }
+    const oldest = copies.list()[2]!.text;
+    expect(restore(oldest)).toBe("restored");
+    expect(queue(game)).toBe(0);
+    expect(copies.list()).toHaveLength(3);
+    expect(copies.list().map((copy) => copy.text)).not.toContain(oldest);
+    expect(restore(copies.list()[0]!.text)).toBe("restored");
+    expect(queue(game)).toBe(3);
+  });
 });
+
+describe("pobieranie do pliku", () => {
+  afterEach(() => void vi.unstubAllGlobals());
+
+  test.each(["od startu", "w trakcie gry"])("plik zawiera bieżącą grę, gdy przeglądarka odrzuca zapisy %s", async (since) => {
+    const browser = fakeBrowser();
+    browser.writeFails = since === "od startu";
+    const { controller, saves } = await startBrowserGame(() => {});
+    browser.writeFails = true;
+    controller.enqueue("keep", "keep", 1);
+    const file = saves.current();
+    expect(file).not.toBeNull();
+    expect(JSON.parse(file!)).toMatchObject({ decisions: 1, session: { state: controller.view.state } });
+    // Samo pobranie nie jest zmianą gry.
+    expect(saves.current()).toBe(file);
+    browser.writeFails = false;
+    controller.enqueue("keep", "keep", 1);
+    expect(JSON.parse(browser.data.get("medival_times.save")!)).toMatchObject({
+      decisions: 2,
+      revision: JSON.parse(file!).revision,
+    });
+    expect(saves.restore(file!)).toBe("restored");
+    expect(queue(controller)).toBe(1);
+  });
+});
+
+/** Tyle z przeglądarki, ile trzeba do uruchomienia gry poza stroną w Claude. */
+function fakeBrowser() {
+  const browser = { data: new Map<string, string>(), writeFails: false };
+  const localStorage = {
+    getItem: (key: string) => browser.data.get(key) ?? null,
+    setItem(key: string, text: string) {
+      if (browser.writeFails) throw new Error("QuotaExceededError");
+      browser.data.set(key, text);
+    },
+  };
+  const nothing = () => {};
+  vi.stubGlobal("window", { localStorage, setInterval: nothing, setTimeout: nothing, clearTimeout: nothing, addEventListener: nothing });
+  vi.stubGlobal("document", { visibilityState: "visible", addEventListener: nothing });
+  return browser;
+}
+
+/** Zapis z innego urządzenia, np. wczytany z pliku. */
+function playedElsewhere(levels: number): string {
+  const { device, game } = restoring();
+  game.enqueue("keep", "keep", levels);
+  return device.data.get("medival_times.save")!;
+}
+
+/** Gra na jednym urządzeniu, której kopie mogą się nie zmieścić. `writeFails`: od startu nic się nie zapisuje. */
+function restoring({ writeFails = false } = {}) {
+  const device = fakeDevice();
+  device.writeFails = writeFails;
+  const tab = device.openTab();
+  const game = createController({ config, store: tab.store, host: tab.host });
+  const slot = { text: null as string | null, writeFails };
+  const copies = createCopies(
+    {
+      read: () => slot.text,
+      write(text) {
+        if (slot.writeFails) throw new Error("QuotaExceededError");
+        slot.text = text;
+      },
+    },
+    () => device.now,
+  );
+  return { device, tab, game, slot, copies, restore: (text: string) => restoreCopy(text, game, copies, tab.store) };
+}
 
 /** Kopie dzienne kilku gier na jednym urządzeniu. Grę rozpoznaje `startedAt`. */
 function dailyCopies() {
