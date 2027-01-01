@@ -78,7 +78,8 @@ export function reconcile(localText: string | null, remoteText: string | null, k
     // o tym samym numerze wysłało urządzenie, które się spóźniło.
     const sameGame = ours.startedAt === theirs.startedAt;
     const older = sameGame && (theirs.revision <= ours.revision || theirs.decisions < ours.decisions);
-    if (!older) return takeRemote(ours, theirs, remoteText, null);
+    // Inna gra to nie dalszy ciąg naszej. Mogła powstać od nowa po uszkodzeniu zapisu w sieci.
+    if (!older) return takeRemote(ours, theirs, remoteText, !sameGame && ours.decisions > 0 ? localText : null);
     if (theirs.decisions > ours.decisions) return takeRemote(ours, theirs, remoteText, localText);
     return takeLocal(ours, theirs, localText!, theirs.decisions > 0 ? remoteText : null);
   }
