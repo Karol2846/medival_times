@@ -2,7 +2,7 @@ import type { RestoreResult, SaveCenter, SaveCopy, SaveFile } from "../../app/ty
 import type { Component, Notify } from "../component";
 import { button, el, setText, syncChildren } from "../dom";
 import { createQuestion } from "../question";
-import { COPY_REASONS, SYNC_STATUS } from "../texts";
+import { COPY_REASONS, saveStatus } from "../texts";
 import "./save.css";
 
 const DATE = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
@@ -142,8 +142,8 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
 
   return {
     el: panel,
-    update() {
-      const text = SYNC_STATUS[saves.status()];
+    update(view) {
+      const text = saveStatus(saves.status(), view.problem);
       setText(status, text);
       setText(dialogStatus, text.endsWith(".") ? text : `${text}.`);
     },
