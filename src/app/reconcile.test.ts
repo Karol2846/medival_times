@@ -119,6 +119,12 @@ describe("obie strony mają zapis", () => {
     expect(read(merge.local)).toEqual(mark(51, 3));
   });
 
+  test("gra, która ustępuje innej grze, trafia do kopii, jeśli była w niej decyzja", () => {
+    const [ours, untouched, other] = [save(1, 7), save(1, 2, 0, 0), save(50, 3)];
+    expect(reconcile(ours, other, mark(1, 7))).toEqual({ ...nothing, local: other, lost: ours });
+    expect(reconcile(untouched, other, mark(1, 2, 0))).toEqual({ ...nothing, local: other });
+  });
+
   test("czas z drugiego urządzenia dociera, zanim uzna je się za nieobecność", () => {
     expect(TIME_PUSH_INTERVAL).toBeLessThan(defaultConfig.reportAfter);
   });

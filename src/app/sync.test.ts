@@ -489,6 +489,28 @@ describe("co mogło zgubić grę", () => {
     expect(device.copies.list()).toEqual([]);
   });
 
+  test("gra zaczęta od nowa po awarii zapisu online nie kasuje zdrowej gry bez kopii", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const laptop = (await device.open()).start();
+    laptop.game.enqueue("keep", "keep", 2);
+    await world.pass(3000);
+    const healthy = laptop.game.view.state.castles;
+    laptop.sleep();
+    device.net.online = false;
+    world.text = "{zepsuty";
+    const phone = (await world.device().open()).start();
+    phone.game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    device.net.online = true;
+    const again = (await device.open()).start();
+    await world.pass(3000);
+    expect(again.game.view.state).toEqual(phone.game.view.state);
+    expect(device.copies.list().map((copy) => copy.reason)).toEqual(["replaced"]);
+    expect(again.game.restore(device.copies.list()[0]!.text)).toBe(true);
+    expect(again.game.view.state.castles).toMatchObject([{ queue: healthy[0]!.queue }]);
+  });
+
   test("niepotwierdzony zapis z przeglądarki nie udaje odpowiedzi z sieci", async () => {
     const doc = {
       get: async () => ({ exists: true, data: () => ({ text: "x" }), metadata: { fromCache: false, hasPendingWrites: true } }),
