@@ -767,6 +767,63 @@ describe("co mogło zgubić grę", () => {
     expect(device.copies.list().length + phoneDevice.copies.list().length).toBe(1);
   });
 
+  test("spóźniony zapis z laptopa, który cofnął sieć, trafia do kopii na telefonie, gdy ten gra już dalej", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const phoneDevice = world.device();
+    const laptop = (await device.open()).start();
+    await world.pass(3000);
+    const phone = (await phoneDevice.open()).start();
+    await world.pass(3000);
+    device.net.online = false;
+    for (let i = 0; i < 2; i++) laptop.game.enqueue("keep", "keep", 1);
+    for (let i = 0; i < 3; i++) phone.game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    phoneDevice.net.online = false;
+    phone.game.enqueue("keep", "keep", 1);
+    // Laptop sprawdził sieć przed zapisem z telefonu, a wysłał swój dopiero po nim.
+    const late = device.data.get("medival_times.save")!;
+    world.text = late;
+    phoneDevice.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(JSON.parse(world.text!).decisions).toBe(4);
+    expect(phoneDevice.copies.list().map((copy) => copy.text)).toEqual([late]);
+  });
+
+  test.each([
+    ["tyle samo", 1],
+    ["więcej", 2],
+  ])("decyzja z telefonu trafia do kopii, gdy spóźniony laptop cofnął sieć, a na telefonie doszło tylko zamknięcie raportu: decyzji na laptopie %s", async (_name, count) => {
+    const world = fakeWorld();
+    const device = world.device();
+    const phoneDevice = world.device();
+    const laptop = (await device.open()).start();
+    await world.pass(3000);
+    const phone = (await phoneDevice.open()).start();
+    await world.pass(3000);
+    device.net.online = false;
+    phone.tab.setVisible(false);
+    await world.pass(HOUR);
+    phone.tab.setVisible(true);
+    await world.pass(3000);
+    expect(phone.game.view.report).not.toBeNull();
+    phone.game.enqueue(4, "farm", 1);
+    await world.pass(3000);
+    for (let i = 0; i < count; i++) laptop.game.enqueue("keep", "keep", 1);
+    phoneDevice.net.online = false;
+    phone.game.dismissReport();
+    const ours = phoneDevice.data.get("medival_times.save")!;
+    // Laptop sprawdził sieć przed zapisem z telefonu, a wysłał swój dopiero po nim.
+    const late = device.data.get("medival_times.save")!;
+    expect(JSON.parse(late).revision).toBeLessThanOrEqual(JSON.parse(world.text!).revision);
+    world.text = late;
+    phoneDevice.net.online = true;
+    phone.sync.refresh();
+    await world.pass(3000);
+    expect(JSON.parse(world.text!)).toMatchObject({ decisions: count, decidedAt: JSON.parse(late).decidedAt });
+    expect(phoneDevice.copies.list().map((copy) => copy.text)).toEqual([ours]);
+  });
+
   test("akcja z czasu wysyłania nie jest zapisana, dopóki sama nie dojdzie", async () => {
     const world = fakeWorld();
     const device = world.device();

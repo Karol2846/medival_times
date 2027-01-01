@@ -72,15 +72,16 @@ export function reconcile(localText: string | null, remoteText: string | null, k
     if (ahead >= TIME_PUSH_INTERVAL) return { ...KEEP, remote: localText };
     return ahead < 0 ? { ...KEEP, local: remoteText } : KEEP;
   }
+  // Dalszy ciąg gry nie cofa ani rewizji, ani decyzji. Cofnięty zapis albo inny
+  // o tym samym numerze wysłało urządzenie, które się spóźniło.
+  const isLate = (known: Mark | null) =>
+    known?.startedAt === theirs.startedAt && (theirs.revision <= known.revision || theirs.decisions < known.decisions);
   const decidedSinceBase = (save: Save) => save.decisions > (base?.startedAt === save.startedAt ? base.decisions : 0);
   if (sameMark(base, ours)) {
-    // Dalszy ciąg gry nie cofa ani rewizji, ani decyzji. Cofnięty zapis albo inny
-    // o tym samym numerze wysłało urządzenie, które się spóźniło.
     const sameGame = ours.startedAt === theirs.startedAt;
-    const older = sameGame && (theirs.revision <= ours.revision || theirs.decisions < ours.decisions);
     // Inna gra to nie dalszy ciąg naszej. Mogła powstać od nowa po uszkodzeniu zapisu w sieci.
-    if (!older) return takeRemote(ours, theirs, remoteText, !sameGame && ours.decisions > 0 ? localText : null);
-    if (theirs.decisions > ours.decisions) return takeRemote(ours, theirs, remoteText, localText);
+    if (!isLate(ours)) return takeRemote(ours, theirs, remoteText, !sameGame && ours.decisions > 0 ? localText : null);
+    if (theirs.decisions > ours.decisions) return takeRemote(ours, theirs, remoteText, ours.decisions > 0 ? localText : null);
     return takeLocal(ours, theirs, localText!, theirs.decisions > 0 ? remoteText : null);
   }
   const isBase = sameMark(base, theirs);
@@ -93,9 +94,13 @@ export function reconcile(localText: string | null, remoteText: string | null, k
   }
 
   if (ours.decisions > theirs.decisions) {
-    return takeLocal(ours, theirs, localText!, decidedSinceBase(theirs) ? remoteText : null);
+    const lost = decidedSinceBase(theirs) || (isLate(base) && theirs.decisions > 0);
+    return takeLocal(ours, theirs, localText!, lost ? remoteText : null);
   }
-  return takeRemote(ours, theirs, remoteText, decidedSinceBase(ours) ? localText : null);
+  // Spóźniony zapis nie zna decyzji, które już stąd wyszły, chyba że ostatnia jest w obu ta sama.
+  const sameDecision = ours.decisions === theirs.decisions && ours.decidedAt > 0 && ours.decidedAt === theirs.decidedAt;
+  const lost = decidedSinceBase(ours) || (isLate(base) && ours.decisions > 0 && !sameDecision);
+  return takeRemote(ours, theirs, remoteText, lost ? localText : null);
 }
 
 /**
