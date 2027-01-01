@@ -36,6 +36,8 @@ export const ACTION_ERRORS: Record<ActionError, string> = {
 
 export const PROBLEMS: Record<GameProblem, string> = {
   unavailable: "Przeglądarka nie pozwala zapisać gry. Po zamknięciu strony postęp zniknie.",
+  notKept:
+    "Na innym urządzeniu jest inna gra, a tej nie da się odłożyć do kopii. Pobierz kopię zapisu do pliku i zwolnij miejsce w przeglądarce.",
   corrupted: "Zapis gry był uszkodzony. Gra ruszyła od nowa. Wcześniejszą kopię przywrócisz przyciskiem „Zapis gry” na dole.",
   newerVersion: "Zapis pochodzi z nowszej wersji gry. Odśwież stronę. Do tego czasu nic się nie zapisuje.",
   clockBehind: "Zegar urządzenia jest cofnięty. Gra ruszy, gdy nadrobi różnicę. Sprawdź datę i godzinę.",
@@ -46,6 +48,7 @@ export const SYNC_STATUS: Record<SyncStatus, string> = {
   saving: "Zapisuję online…",
   saved: "Zapisano online",
   offline: "Brak połączenia. Zapis czeka na tym urządzeniu",
+  notKept: PROBLEMS.notKept,
   unavailable: PROBLEMS.unavailable,
 };
 
