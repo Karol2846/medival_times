@@ -2,7 +2,7 @@ import type { Report } from "../../game/report";
 import { RESOURCES, type Resource } from "../../game/types";
 import { toUnits } from "../../game/units";
 import { formatDuration, formatNumber } from "../format";
-import { groupByBuilding, type LevelsOfBuilding } from "../queue/labels";
+import { groupByBuilding, sentence, type LevelsOfBuilding } from "../queue/labels";
 
 export interface ReportSummary {
   resources: { resource: Resource; gained: string; spent: string }[];
@@ -20,6 +20,13 @@ export function signedItems(units: number): string {
   if (items === 0) return "0";
   return `${items > 0 ? "+" : "−"}${formatNumber(Math.abs(items))}`;
 }
+
+/** Niezamknięty raport skleja kilka nieobecności, więc nie mówi o „ostatniej wizycie”. */
+export const leadText = (report: Report): string => sentence(`Oto, co wydarzyło się przez ${formatDuration(report.elapsed)}`);
+
+/** `hungry`: czy głód trwa jeszcze przy otwarciu raportu. */
+export const hungerText = (hunger: string, hungry: boolean): string =>
+  `${sentence(`Łącznie trwał ${hunger}`)} ${hungry ? "Gdy żywności wystarczy, mieszkańcy zaczną wracać." : "Już się skończył."}`;
 
 /** Treść raportu bez pustych części. `now`: czas gry przy otwarciu raportu. */
 export function summarize(report: Report, now: number): ReportSummary {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { enqueue } from "../../game/actions";
+import { demolish, enqueue } from "../../game/actions";
 import { defaultConfig } from "../../game/config";
 import { createGame } from "../../game/engine";
 import { buildCost, buildDuration, plannedCastle, storageCapacity, typeAt } from "../../game/rules";
 import { castleOf, queued, setLevel, testConfig, unwrap } from "../../game/testing";
 import { BUILDING_TYPES, mapAmounts, type BuildingType, type GameState, type Place } from "../../game/types";
 import { HOUR, toUnits } from "../../game/units";
-import { benefits, missingResources, offers, unlockingWallLevel, upgrades } from "./plan";
+import { benefits, missingResources, offers, ownedText, unlockingWallLevel, upgrades } from "./plan";
 
 const keepAt = (level: number) => testConfig((c) => setLevel(c, "keep", level));
 const add = (state: GameState, config: ReturnType<typeof testConfig>, place: Place, type: BuildingType, times: number) => {
@@ -101,6 +101,47 @@ it("rozpoznaje budynek, który dopiero czeka w kolejce", () => {
   const state = add(createGame(config), config, 4, "house", 1);
   expect(typeAt(plannedCastle(castleOf(state)), 4)).toBe("house");
   expect(typeAt(castleOf(state), 4)).toBeNull();
+});
+
+describe("ownedText", () => {
+  const config = testConfig((c) => c.start.buildings.push({ place: 4, type: "farm", level: 1 }));
+  const text = (state: GameState, type: BuildingType) => ownedText(castleOf(state), type);
+
+  it("oddziela budynki, które stoją, od nowych z budowy i kolejki", () => {
+    const open = testConfig((c) => {
+      setLevel(c, "walls", 3);
+      c.start.buildings.push({ place: 4, type: "farm", level: 1 });
+    });
+    let state = add(createGame(open), open, 5, "farm", 1);
+    expect(castleOf(state).constructions).toHaveLength(1);
+    expect(text(state, "farm")).toBe("Masz już 2, w planie 1.");
+    state = add(state, open, 6, "farm", 1);
+    expect(castleOf(state).queue).toHaveLength(1);
+    expect(text(state, "farm")).toBe("Masz już 2, w planie 2.");
+  });
+
+  it("podaje tylko to, co jest", () => {
+    const empty = testConfig();
+    const state = add(createGame(empty), empty, 4, "storehouse", 1);
+    expect(text(state, "farm")).toBe("Masz już 1.");
+    expect(text(state, "storehouse")).toBe("W planie 1.");
+    expect(text(createGame(empty), "storehouse")).toBe("");
+  });
+
+  it("nie liczy ulepszeń ani kolejnych poziomów nowego budynku", () => {
+    const high = keepAt(4);
+    let state = add(createGame(high), high, 2, "farm", 2);
+    state = add(state, high, 4, "storehouse", 2);
+    expect(text(state, "farm")).toBe("Masz już 1.");
+    expect(text(state, "storehouse")).toBe("W planie 1.");
+  });
+
+  it("nie liczy burzonego budynku, a nowy na jego parceli jest w planie", () => {
+    let { state } = unwrap(demolish(createGame(config), 1, 4, config));
+    expect(text(state, "farm")).toBe("Masz już 1.");
+    state = add(state, config, 4, "farm", 1);
+    expect(text(state, "farm")).toBe("Masz już 1, w planie 1.");
+  });
 });
 
 describe("benefits", () => {

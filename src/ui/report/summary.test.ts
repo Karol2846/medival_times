@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
 import type { Report } from "../../game/report";
 import { mapAmounts } from "../../game/types";
-import { DAY, HOUR, toUnits } from "../../game/units";
-import { signedItems, summarize } from "./summary";
+import { DAY, HOUR, MINUTE, toUnits } from "../../game/units";
+import { hungerText, leadText, signedItems, summarize } from "./summary";
 
 const quiet: Report = {
   elapsed: 2 * DAY,
@@ -78,4 +78,14 @@ test("ułamek sztuki to brak zmiany", () => {
   expect(signedItems(toUnits(0.9))).toBe("0");
   expect(signedItems(toUnits(-0.9))).toBe("0");
   expect(signedItems(toUnits(-1.9))).toBe("−1");
+});
+
+test("wstęp mówi o czasie objętym raportem, a nie o ostatniej wizycie", () => {
+  expect(leadText({ ...quiet, elapsed: 2 * DAY + 5 * HOUR })).toBe("Oto, co wydarzyło się przez 2 d 5 godz.");
+  expect(leadText({ ...quiet, elapsed: 3 * HOUR + 10 * MINUTE })).toBe("Oto, co wydarzyło się przez 3 godz. 10 min.");
+});
+
+test("powrót mieszkańców zapowiada tylko głód, który dalej trwa", () => {
+  expect(hungerText("5 godz.", true)).toBe("Łącznie trwał 5 godz. Gdy żywności wystarczy, mieszkańcy zaczną wracać.");
+  expect(hungerText("5 godz.", false)).toBe("Łącznie trwał 5 godz. Już się skończył.");
 });

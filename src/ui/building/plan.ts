@@ -4,6 +4,7 @@ import {
   buildDuration,
   buildProblem,
   curveAt,
+  demolitionAt,
   levelAt,
   parallelBuilds,
   plannedCastle,
@@ -70,6 +71,15 @@ export function offers(type: BuildingType, batches: Batch[]): Batch[] {
 
 export const missingResources = (have: Amounts, cost: Amounts): Resource[] =>
   RESOURCES.filter((r) => cost[r] > have[r]);
+
+/** Ile budynków tego rodzaju stoi, a ile nowych powstaje albo czeka w kolejce; pusty tekst, gdy żadnego. */
+export function ownedText(castle: Castle, type: BuildingType): string {
+  // Burzony już się nie liczy, choć jeszcze stoi.
+  const standing = castle.buildings.filter((b) => b.type === type && !demolitionAt(castle, b.place)).length;
+  const planned = plannedCastle(castle).buildings.filter((b) => b.type === type).length - standing;
+  if (standing === 0) return planned > 0 ? `W planie ${planned}.` : "";
+  return planned > 0 ? `Masz już ${standing}, w planie ${planned}.` : `Masz już ${standing}.`;
+}
 
 /** Poziom murów, który odblokowuje parcelę; null, gdy żaden. */
 export function unlockingWallLevel(config: GameConfig, plot: number): number | null {
