@@ -1,14 +1,14 @@
 import type { Report } from "../../game/report";
-import type { Resource } from "../../game/types";
+import type { GameState, Resource } from "../../game/types";
 import type { SceneArt } from "../art/types";
 import type { Component } from "../component";
-import { formatDuration, formatNumber } from "../format";
+import { formatNumber } from "../format";
 import { button, el, resourcePicture } from "../dom";
-import { buildingLabel, levelsLabel, sentence, type LevelsOfBuilding } from "../queue/labels";
+import { buildingLabel, levelsLabel, type LevelsOfBuilding } from "../queue/labels";
 import { createPicture } from "../queue/picture";
 import { RESOURCE_NAMES } from "../texts";
 import "./report.css";
-import { summarize } from "./summary";
+import { hungerText, leadText, summarize } from "./summary";
 
 /** Raport po powrocie. Element musi być w dokumencie, zanim da się go otworzyć. */
 export function createReportDialog(art: SceneArt, onClose: () => void): Component {
@@ -38,16 +38,16 @@ export function createReportDialog(art: SceneArt, onClose: () => void): Componen
         dialog.close();
         return;
       }
-      content.replaceChildren(title, ...renderReport(art, report, state.time));
+      content.replaceChildren(title, ...renderReport(art, report, state));
       if (!dialog.open) dialog.showModal();
       content.scrollTop = 0;
     },
   };
 }
 
-function renderReport(art: SceneArt, report: Report, now: number): HTMLElement[] {
-  const summary = summarize(report, now);
-  const parts: HTMLElement[] = [el("p", "report-lead", sentence(`Od Twojej ostatniej wizyty minęło ${formatDuration(report.elapsed)}`))];
+function renderReport(art: SceneArt, report: Report, state: GameState): HTMLElement[] {
+  const summary = summarize(report, state.time);
+  const parts: HTMLElement[] = [el("p", "report-lead", leadText(report))];
 
   if (summary.resources.length > 0) {
     const anySpent = summary.resources.some((r) => r.spent !== "0");
@@ -92,8 +92,7 @@ function renderReport(art: SceneArt, report: Report, now: number): HTMLElement[]
   }
 
   if (summary.hunger) {
-    const text = `${sentence(`Łącznie trwał ${summary.hunger}`)} Gdy żywności wystarczy, mieszkańcy zaczną wracać.`;
-    parts.push(section("Głód", el("p", "num", text)));
+    parts.push(section("Głód", el("p", "num", hungerText(summary.hunger, state.hungry))));
   }
   return parts;
 }

@@ -10,7 +10,7 @@ import { plotLabel, sentence } from "../queue/labels";
 import { ACTION_ERRORS, BUILDING_NAMES } from "../texts";
 import "./building-panel.css";
 import { createDemolition } from "./demolition";
-import { benefits, missingResources, offers, unlockingWallLevel, upgrades } from "./plan";
+import { benefits, missingResources, offers, ownedText, unlockingWallLevel, upgrades } from "./plan";
 
 type PlotBuilding = Exclude<BuildingType, "keep" | "walls">;
 
@@ -244,11 +244,11 @@ export function createBuildingPanel(
       const first = upgrades(config, castle, { place: plot, type }).batches[0];
       if (!first) continue;
       shortage ||= missingResources(state.resources, first.cost).length > 0;
-      const owned = planned.buildings.filter((b) => b.type === type).length;
+      const owned = ownedText(castle, type);
       setHtml(
         body,
         `<span class="offer-top"><span>${BUILDING_NAMES[type]}</span><span>${formatDuration(first.duration)}</span></span>` +
-          `<small>${description}${owned > 0 ? ` Masz już ${owned}.` : ""}</small>` +
+          `<small>${description}${owned && ` ${owned}`}</small>` +
           costHtml(first.cost, state.resources),
       );
     }
