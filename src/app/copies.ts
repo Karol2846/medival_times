@@ -5,6 +5,8 @@ import type { CopyReason, SaveCopy, TextSlot } from "./types";
 
 /** Osobne limity, żeby seria przywróceń nie wypchnęła kopii z poprzednich dni. */
 const LIMITS: Record<CopyReason, number> = { daily: 3, replaced: 3, beforeRestore: 3 };
+/** Obecna i poprzednia: po awarii zdrowe kopie są w poprzedniej. Limit dziennych liczy się w każdej osobno. */
+const GAMES_WITH_DAILY = 2;
 
 export function createCopies(slot: TextSlot, now: () => number) {
   /** Od najnowszej. Kopie to dodatek, więc żaden błąd nie może zatrzymać gry. */
@@ -20,8 +22,7 @@ export function createCopies(slot: TextSlot, now: () => number) {
   function add(text: string, reason: CopyReason): void {
     // Uszkodzony tekst tylko zająłby miejsce kopii, którą da się przywrócić.
     if (decodeSave(text).kind !== "ok") return;
-    const left = { ...LIMITS };
-    const copies = [{ at: now(), reason, text }, ...all()].filter((copy) => left[copy.reason]-- > 0);
+    const copies = withinLimits([{ at: now(), reason, text }, ...all()]);
     try {
       slot.write(JSON.stringify(copies));
     } catch {
@@ -48,6 +49,23 @@ export function keepDailyCopies(host: Host, copies: ReturnType<typeof createCopi
   keep();
   host.every(HOUR, keep);
   host.onVisibilityChange(() => host.isVisible() && keep());
+}
+
+/** Oczekuje kopii od najnowszej. */
+function withinLimits(copies: SaveCopy[]): SaveCopy[] {
+  const left = { ...LIMITS };
+  const keptByGame = new Map<number, number>();
+  return copies.filter((copy) => {
+    // Ta sama gra dostaje czasem nowy numer (`takeRemote`) i wygląda jak druga, więc ostatnie kopie zostają zawsze.
+    const recent = left[copy.reason]-- > 0;
+    const found = decodeSave(copy.text);
+    if (copy.reason !== "daily" || found.kind !== "ok") return recent;
+    const game = found.save.startedAt;
+    if (!keptByGame.has(game) && keptByGame.size >= GAMES_WITH_DAILY) return recent;
+    const kept = keptByGame.get(game) ?? 0;
+    keptByGame.set(game, kept + 1);
+    return kept < LIMITS.daily;
+  });
 }
 
 const isCopy = (v: unknown): v is SaveCopy => {
