@@ -4,7 +4,7 @@ import { RESOURCES, type Amounts, type BuildingType, type Castle, type Demolitio
 import { toItems } from "../../game/units";
 import type { SceneArt } from "../art/types";
 import type { Component, Notify } from "../component";
-import { formatDuration, formatNumber, formatShort, plural } from "../format";
+import { formatCost, formatDuration, formatNumber, plural } from "../format";
 import { button, el, iconSvg, setHtml } from "../dom";
 import { plotLabel, sentence } from "../queue/labels";
 import { ACTION_ERRORS, BUILDING_NAMES } from "../texts";
@@ -105,7 +105,7 @@ export function createBuildingPanel(
     const missing = missingResources(have, cost);
     const items = RESOURCES.filter((r) => cost[r] > 0).map(
       (r) =>
-        `<span class="cost${missing.includes(r) ? " is-missing" : ""}">${iconSvg(art, r)}${formatShort(toItems(cost[r]))}` +
+        `<span class="cost${missing.includes(r) ? " is-missing" : ""}">${iconSvg(art, r)}${formatCost(toItems(cost[r]))}` +
         `${missing.includes(r) ? '<span class="sr-only"> (brakuje)</span>' : ""}</span>`,
     );
     return `<span class="costs">${items.join(" ")}</span>`;
