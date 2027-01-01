@@ -92,6 +92,48 @@ describe("obie strony mają zapis", () => {
     expect(merge).toMatchObject({ remote: merge.local, lost: later });
   });
 
+  test.each([
+    ["mniej decyzji", save(1, 6)],
+    ["mniej decyzji, choć więcej raportów", save(1, 9, 0, 6)],
+    ["inna decyzja o tym samym numerze", save(1, 7, 0, 7, 11)],
+  ])("zapis w sieci cofnięty względem ostatniego znanego trafia do kopii, gdy gra poszła już dalej: %s", (_name, late) => {
+    const merge = reconcile(save(1, 8, 0, 8, 20), late, mark(1, 7, 7, 10));
+    expect(read(merge.remote)).toMatchObject({ decisions: 8 });
+    expect(merge.lost).toBe(late);
+  });
+
+  test.each([
+    ["sam upływ czasu", save(1, 7, 60 * MINUTE, 7, 10)],
+    ["nowy raport", save(1, 8, 60 * MINUTE, 7, 10)],
+    ["cofnięty zapis bez żadnej decyzji", save(1, 1, 0, 0)],
+  ])("gdy gra poszła dalej, zapis w sieci bez nowych decyzji nie zostawia kopii: %s", (_name, theirs) => {
+    const merge = reconcile(save(1, 8, 0, 8, 20), theirs, mark(1, 7, 7, 10));
+    expect(read(merge.remote)).toMatchObject({ decisions: 8 });
+    expect(merge.lost).toBeNull();
+  });
+
+  test.each([
+    ["tyle samo decyzji", save(1, 7, 0, 5, 11)],
+    ["więcej decyzji, ale mniej raportów", save(1, 6, 0, 6, 11)],
+  ])("gdy wygrywa spóźniony zapis w sieci, wysłana wcześniej decyzja trafia do kopii, choć doszło tylko zamknięcie raportu: %s", (_name, late) => {
+    const ours = save(1, 8, 0, 5, 10);
+    const merge = reconcile(ours, late, mark(1, 7, 5, 10));
+    expect(read(merge.local)).toEqual(mark(1, 9, JSON.parse(late).decisions));
+    expect(merge).toMatchObject({ remote: merge.local, lost: ours });
+  });
+
+  test.each([
+    ["dalsza gra od znanego zapisu", save(1, 8, 0, 6, 20), save(1, 8, 0, 5, 10)],
+    ["tylko nowy raport", save(1, 8, MINUTE, 5, 10), save(1, 8, 0, 5, 10)],
+    ["spóźniony zapis z tą samą ostatnią decyzją", save(1, 6, 0, 5, 10), save(1, 8, 0, 5, 10)],
+    ["spóźniony zapis, a tu jeszcze żadnej decyzji", save(1, 6, 0, 1, 11), save(1, 8, 0, 0, 0)],
+  ])("gdy wygrywa sieć, a żadna decyzja stąd nie ginie, kopia nie powstaje: %s", (_name, theirs, ours) => {
+    const { decisions, decidedAt } = JSON.parse(ours);
+    const merge = reconcile(ours, theirs, mark(1, 7, decisions, decidedAt));
+    expect(read(merge.local)).toMatchObject({ decisions: JSON.parse(theirs).decisions });
+    expect(merge.lost).toBeNull();
+  });
+
   test("własny zapis bez potwierdzenia to nie konflikt, ale cudzy o tym samym numerze już tak", () => {
     const [sent, ours, foreign] = [save(1, 4, 0, 4, 10), save(1, 5), save(1, 4, 0, 4, 11)];
     const base = { ...mark(1, 3), sent: mark(1, 4, 4, 10) };
@@ -123,6 +165,13 @@ describe("obie strony mają zapis", () => {
     const [ours, untouched, other] = [save(1, 7), save(1, 2, 0, 0), save(50, 3)];
     expect(reconcile(ours, other, mark(1, 7))).toEqual({ ...nothing, local: other, lost: ours });
     expect(reconcile(untouched, other, mark(1, 2, 0))).toEqual({ ...nothing, local: other });
+  });
+
+  test("gra bez żadnej decyzji nie trafia do kopii, gdy ustępuje spóźnionemu zapisowi z decyzją", () => {
+    const [untouched, late] = [save(1, 3, 0, 0), save(1, 2, 0, 1)];
+    const merge = reconcile(untouched, late, mark(1, 3, 0));
+    expect(read(merge.local)).toEqual(mark(1, 4, 1));
+    expect(merge).toMatchObject({ remote: merge.local, lost: null });
   });
 
   test("czas z drugiego urządzenia dociera, zanim uzna je się za nieobecność", () => {
