@@ -15,6 +15,13 @@ export function formatShort(items: number): string {
   return items < 1_000_000 ? `${short(items / 1000)} tys.` : `${short(items / 1_000_000)} mln`;
 }
 
+/** Skrót kosztu. Zaokrągla w górę, żeby zapas wyglądający tak samo jak koszt zawsze na niego wystarczał. */
+export function formatCost(items: number): string {
+  if (items < 10_000) return formatNumber(items);
+  const step = items < 1_000_000 ? 100 : 100_000;
+  return formatShort(Math.ceil(items / step) * step);
+}
+
 /** Dwie największe jednostki: „2 d 5 godz.”, „3 godz. 10 min”, „4 min 20 s”, „15 s”. */
 export function formatDuration(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
