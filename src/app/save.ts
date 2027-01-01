@@ -15,6 +15,11 @@ export interface SaveStore {
   backup(text: string): void;
   /** Zapis zmienił ktoś inny: druga karta albo inne urządzenie. */
   onChange(listener: () => void): void;
+  /**
+   * Sprawdza, co jest w sieci, i woła `done`, gdy `read` już to uwzględnia, a bez odpowiedzi po kilku sekundach.
+   * Brak metody: nie ma na co czekać.
+   */
+  refresh?(done: () => void): void;
 }
 
 export interface Save {

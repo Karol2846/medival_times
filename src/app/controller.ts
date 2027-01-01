@@ -51,6 +51,11 @@ export function createController({ config, store, host }: ControllerDeps): GameC
   /** To, co widzi gracz: `running` z końca ostatniej nieobecności, żeby liczby nie skakały co sekundę. */
   let shown: Report | null = null;
 
+  /** Gracz wrócił i czekamy, aż magazyn sprawdzi, czy nie patrzył w tym czasie na innym urządzeniu. */
+  let waiting: { since: number } | null = null;
+  /** `reportMark` raportu zamkniętego w trakcie nieobecności, której magazyn jeszcze nie sprawdził. */
+  let dismissed: string | null = null;
+
   let startedOver = false;
   let backedUp: string | null = null;
   let newerVersion = false;
@@ -98,6 +103,9 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     decisions = save.decisions;
     decidedAt = save.decidedAt;
     dirty = false;
+    // Ten sam raport nie wraca na ekran, a nowego z innego urządzenia gracz jeszcze nie zamknął.
+    if (dismissed === reportMark()) shown = null;
+    else dismissed = null;
     lastSave = host.now();
     forecastAt = null;
     return true;
@@ -105,6 +113,8 @@ export function createController({ config, store, host }: ControllerDeps): GameC
 
   // Sam upływ czasu nie podnosi rewizji, więc bezczynne karty się nie przebijają.
   const nextRevision = (): number => (dirty ? revision + 1 : revision);
+  /** Rewizja bez decyzji: zmienia ją tylko nowy raport albo jego zamknięcie. */
+  const reportMark = (): string => `${startedAt}/${nextRevision() - decisions}`;
   const encode = (): string =>
     encodeSave({ startedAt, revision: nextRevision(), decisions, decidedAt, session, report: running });
 
@@ -112,7 +122,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     lastSave = host.now();
     const found = look();
     if (adoptNewer(found)) {
-      advanceClock();
+      if (!isUnchecked()) advanceClock();
       return;
     }
     if (found.kind === "newerVersion" || found.kind === "unavailable") return;
@@ -133,6 +143,10 @@ export function createController({ config, store, host }: ControllerDeps): GameC
 
   /** Dolicza czas. Zwraca true, gdy minęła nieobecność, z której należy się raport. */
   function advanceClock(): boolean {
+    if (dismissed !== null) {
+      dismissed = shown = running = null;
+      dirty = true;
+    }
     const before = session.state;
     const { session: next, events } = catchUp(session, host.now(), config);
     session = next;
@@ -150,6 +164,30 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     return wasAway;
   }
 
+  /**
+   * Trwa nieobecność, której magazyn jeszcze nie sprawdził. Gra stoi wtedy na jej początku, a ekran dostaje podgląd
+   * z doliczonym czasem. Dzięki temu nowszy zapis da się przejąć, a zamknięcie strony nie gubi raportu.
+   */
+  const isUnchecked = (): boolean => store.refresh !== undefined && host.now() - session.wallTime >= config.reportAfter;
+
+  /** Dolicza czas graczowi, który patrzy na grę, a po nieobecności dopiero po sprawdzeniu magazynu. */
+  function advanceVisible(): boolean {
+    if (!isUnchecked()) return advanceClock();
+    const now = host.now();
+    // Urządzenie mogło zasnąć w trakcie czekania.
+    if (waiting && now - waiting.since < config.reportAfter) return false;
+    const current = (waiting = { since: now });
+    store.refresh!(() => {
+      if (waiting !== current || host.now() - current.since >= config.reportAfter) return;
+      waiting = null;
+      adoptNewer();
+      advanceClock();
+      if (dirty) save();
+      publish();
+    });
+    return false;
+  }
+
   function problem(): GameProblem | null {
     if (newerVersion) return "newerVersion";
     if (unavailable) return "unavailable";
@@ -159,7 +197,12 @@ export function createController({ config, store, host }: ControllerDeps): GameC
   }
 
   function publish(): void {
-    const { state } = session;
+    let { state } = session;
+    if (isUnchecked()) {
+      const preview = catchUp(session, host.now(), config);
+      state = preview.session.state;
+      if (preview.events.some(changesCourse)) forecastAt = null;
+    }
     const castleId = currentCastleId();
     if (forecastAt === null || state.time - forecastAt >= FORECAST_INTERVAL) {
       const wait = timeToHunger(state, config);
@@ -184,7 +227,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     if (!host.isVisible()) return;
     const now = host.now();
     if (now - session.wallTime >= config.reportAfter) adoptNewer();
-    const wasAway = advanceClock();
+    const wasAway = advanceVisible();
     // Wartość bezwzględna: cofnięty zegar urządzenia nie może wstrzymać zapisu.
     if (wasAway || Math.abs(now - lastSave) >= SAVE_INTERVAL) save();
     publish();
@@ -198,7 +241,8 @@ export function createController({ config, store, host }: ControllerDeps): GameC
 
   function act(perform: (state: GameState, castleId: number) => ActionFeedback & { state?: GameState }): ActionFeedback {
     adoptNewer();
-    advanceClock();
+    // Raport i decyzja to osobne rewizje, inaczej `reportMark` nie zauważy nowego raportu.
+    if (advanceClock()) save();
     const { state, ...feedback } = perform(session.state, currentCastleId());
     if (state) {
       // Zdarzenia akcji celowo przepadają: raport opisuje tylko upływ czasu.
@@ -224,22 +268,23 @@ export function createController({ config, store, host }: ControllerDeps): GameC
   host.onVisibilityChange(() => {
     if (host.isVisible()) {
       adoptNewer();
-      if (advanceClock()) save();
+      if (advanceVisible()) save();
     } else {
-      advanceClock();
+      if (!isUnchecked()) advanceClock();
+      waiting = null;
       save();
     }
     publish();
   });
   host.onLeave(() => {
-    if (host.isVisible()) advanceClock();
+    if (host.isVisible() && !isUnchecked()) advanceClock();
     save();
   });
   store.onChange(() => {
     // Ukryta karta i tak zajrzy do magazynu po powrocie.
     if (!host.isVisible()) return;
     adoptNewer();
-    if (advanceClock()) save();
+    if (advanceVisible()) save();
     publish();
   });
 
@@ -291,10 +336,14 @@ export function createController({ config, store, host }: ControllerDeps): GameC
       // Numer gry zostaje, a rewizja rośnie, więc inne karty i urządzenia uznają kopię za najnowszą decyzję.
       session = found.save.session;
       shown = running = found.save.report;
-      countDecision();
+      dismissed = null;
+      dirty = true;
       forecastAt = null;
       startedOver = false;
       advanceClock();
+      // Jak w `act`: raport z kopii i decyzja to osobne rewizje.
+      save();
+      countDecision();
       save();
       publish();
       return true;
@@ -302,7 +351,11 @@ export function createController({ config, store, host }: ControllerDeps): GameC
     dismissReport() {
       if (!shown) return;
       adoptNewer();
-      if (shown) {
+      if (shown && isUnchecked()) {
+        // Zapis sprzed nieobecności wygrałby z późniejszym z sieci, więc zamknięcie dokończy `advanceClock`.
+        dismissed = reportMark();
+        shown = null;
+      } else if (shown) {
         shown = running = null;
         dirty = true;
         save();
