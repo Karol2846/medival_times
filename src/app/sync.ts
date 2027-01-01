@@ -48,6 +48,8 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
   let memory: string | null = null;
   /** Znacznik dla `memory`. Na urządzeniu leży wtedy starszy zapis i musi zostać przy swoim znaczniku. */
   let memoryBase: Base | null = null;
+  /** Gra sprzed pierwszego połączenia, której urządzenie nie przyjęło. Czeka na uzgadnianie z siecią. */
+  let unsaved: string | null = null;
   /** Magazyn urządzenia nie działa, więc bez sieci postęp żyje tylko do zamknięcia strony. */
   let blocked = false;
   /** Gra z sieci ma zastąpić lokalną, której nie da się odłożyć. Do skutku obie strony zostają nietknięte. */
@@ -73,9 +75,13 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     try {
       local.write(text);
       blocked = false;
+      unsaved = null;
     } catch (error) {
       blocked = true;
-      if (!remote) throw error;
+      if (!remote) {
+        unsaved = text;
+        throw error;
+      }
       if (memory === null) memoryBase = readBase();
       memory = text;
       return;
@@ -111,6 +117,22 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     } catch {
       // Bez znacznika następne uzgadnianie będzie ostrożniejsze, ale nic nie zepsuje.
     }
+  }
+
+  /** Po połączeniu niezapisana gra zastępuje starszą z urządzenia, chyba że nowszą zapisała tam druga karta. */
+  function takeUnsaved(): void {
+    const own = unsaved === null ? null : describe(unsaved);
+    if (!own) return;
+    const device = decodeSave(localText() ?? "");
+    if (device.kind === "newerVersion") return;
+    if (device.kind === "ok") {
+      const { startedAt, revision } = device.save;
+      // Równa rewizja: druga karta zapisała już decyzję pod numerem, który ta gra dopiero miała dostać.
+      if (startedAt === own.mark.startedAt ? revision >= own.mark.revision : startedAt > own.mark.startedAt) return;
+    }
+    memoryBase = readBase();
+    memory = unsaved;
+    for (const listener of [...listeners]) listener();
   }
 
   /** false: zdrowa gra nie trafiła do kopii. */
@@ -187,6 +209,7 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
         const found = await limited(connect());
         found.onChange(() => void sync());
         remote = found;
+        takeUnsaved();
       }
       do {
         again = false;
