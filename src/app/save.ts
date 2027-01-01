@@ -20,6 +20,8 @@ export interface SaveStore {
    * Brak metody: nie ma na co czekać.
    */
   refresh?(done: () => void): void;
+  /** Zapis się udał, ale postęp żyje tylko do zamknięcia strony. */
+  isLosing?(): boolean;
 }
 
 export interface Save {

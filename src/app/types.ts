@@ -70,9 +70,10 @@ export interface TextSlot {
 /**
  * local: gra działa bez konta Claude i zapisuje się tylko na tym urządzeniu;
  * saving: zmiany są w drodze do sieci; saved: sieć ma wszystko;
- * offline: sieć nie odpowiada, próbujemy dalej.
+ * offline: sieć nie odpowiada, próbujemy dalej;
+ * unavailable: sieć nie odpowiada, a przeglądarka nie pozwala zapisywać na urządzeniu.
  */
-export type SyncStatus = "local" | "saving" | "saved" | "offline";
+export type SyncStatus = "local" | "saving" | "saved" | "offline" | "unavailable";
 
 /**
  * daily: zdrowy zapis sprzed kolejnego dnia gry; replaced: ustąpił zapisowi z innego urządzenia;

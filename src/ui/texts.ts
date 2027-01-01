@@ -46,6 +46,7 @@ export const SYNC_STATUS: Record<SyncStatus, string> = {
   saving: "Zapisuję online…",
   saved: "Zapisano online",
   offline: "Brak połączenia. Zapis czeka na tym urządzeniu",
+  unavailable: PROBLEMS.unavailable,
 };
 
 export const COPY_REASONS: Record<CopyReason, string> = {

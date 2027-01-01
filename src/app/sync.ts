@@ -47,6 +47,8 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
   let memory: string | null = null;
   /** Znacznik dla `memory`. Na urządzeniu leży wtedy starszy zapis i musi zostać przy swoim znaczniku. */
   let memoryBase: Base | null = null;
+  /** Urządzenie odrzuciło ostatni zapis, więc bez sieci postęp żyje tylko do zamknięcia strony. */
+  let blocked = false;
   let backedUp: string | null = null;
   /** Zapis, o którym wiemy, że jest w sieci. */
   let confirmed: { mark: Mark; time: number } | null = null;
@@ -59,7 +61,9 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
   function writeLocal(text: string): void {
     try {
       local.write(text);
+      blocked = false;
     } catch (error) {
+      blocked = true;
       if (!remote) throw error;
       if (memory === null) memoryBase = readBase();
       memory = text;
@@ -222,6 +226,8 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     later(START_TIMEOUT, () => localText() !== null && resolve());
   });
 
+  const currentStatus = (): SyncStatus => (blocked && status === "offline" ? "unavailable" : status);
+
   const store: SaveStore = {
     read: () => (remote ? localText() : readLocal()),
     write(text) {
@@ -233,6 +239,7 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
       listeners.add(listener);
       local.onChange(listener);
     },
+    isLosing: () => currentStatus() === "unavailable",
     ...(connect && {
       refresh(done: () => void) {
         waiting.add(done);
@@ -241,5 +248,5 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
       },
     }),
   };
-  return { store, ready, status: () => status, refresh: () => void sync() };
+  return { store, ready, status: currentStatus, refresh: () => void sync() };
 }

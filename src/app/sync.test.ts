@@ -197,6 +197,64 @@ describe("brak sieci", () => {
     expect(game.view.problem).toBeNull();
     expect(queue((await world.device().open()).start().game)).toBe(2);
   });
+
+  test.each(["aż wróci sieć", "aż urządzenie znów przyjmie zapis"])(
+    "zablokowany magazyn bez sieci nie udaje, że zapis czeka na urządzeniu: %s",
+    async (rescue) => {
+      const world = fakeWorld();
+      const device = world.device();
+      const { game, sync } = (await device.open()).start();
+      await world.pass(3000);
+      device.raw.writeFails = true;
+      game.enqueue("keep", "keep", 1);
+      await world.pass(3000);
+      expect(sync.status()).toBe("saved");
+      device.net.online = false;
+      game.enqueue("keep", "keep", 1);
+      await world.pass(3000);
+      expect(sync.status()).toBe("unavailable");
+      if (rescue === "aż wróci sieć") device.net.online = true;
+      else device.raw.writeFails = false;
+      await world.pass(SAVE_INTERVAL + 3000);
+      expect(sync.status()).toBe(rescue === "aż wróci sieć" ? "saved" : "offline");
+    },
+  );
+
+  test("o niezapisanym postępie mówi też baner, aż wróci sieć, ale nie zamiast prośby o odświeżenie", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const { game } = (await device.open()).start();
+    await world.pass(3000);
+    device.raw.writeFails = true;
+    game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    expect(game.view.problem).toBeNull();
+    device.net.online = false;
+    game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    expect(game.view.problem).toBe("unavailable");
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(game.view.problem).toBeNull();
+    world.text = '{"format":2}';
+    await world.pass(TIME_PUSH_INTERVAL + SAVE_INTERVAL);
+    device.net.online = false;
+    await world.pass(TIME_PUSH_INTERVAL + SAVE_INTERVAL);
+    expect(game.view.problem).toBe("newerVersion");
+  });
+
+  test("zablokowany magazyn przy starcie bez połączenia nie udaje, że zapis czeka na urządzeniu", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const first = (await device.open()).start();
+    await world.pass(3000);
+    first.sleep();
+    device.raw.writeFails = true;
+    const { game, sync } = (await device.open(() => Promise.reject(new Error("unavailable")))).start();
+    game.enqueue("keep", "keep", 1);
+    expect(game.view.problem).toBe("unavailable");
+    expect(sync.status()).toBe("unavailable");
+  });
 });
 
 describe("powrót po nieobecności", () => {

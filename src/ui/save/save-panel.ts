@@ -145,7 +145,7 @@ export function createSavePanel(saves: SaveCenter, notify: Notify): Component {
     update() {
       const text = SYNC_STATUS[saves.status()];
       setText(status, text);
-      setText(dialogStatus, `${text}.`);
+      setText(dialogStatus, text.endsWith(".") ? text : `${text}.`);
     },
   };
 }
