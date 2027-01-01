@@ -591,4 +591,44 @@ describe("kopie", () => {
     device.copies.add("{zepsuty", "replaced");
     expect(device.copies.list().map((c) => c.reason)).toEqual(["daily"]);
   });
+
+  test("kopie dzienne nowej gry nie wypychają zdrowych kopii poprzedniej", () => {
+    const { copies, playDays, kept } = dailyCopies();
+    playDays("pierwsza", 4);
+    playDays("druga", 10);
+    expect(kept()).toEqual(["druga", "druga", "druga", "pierwsza", "pierwsza", "pierwsza"]);
+    copies.add(copies.list()[0]!.text, "replaced");
+    expect(copies.list()).toHaveLength(7);
+    playDays("trzecia", 3);
+    expect(kept()).toEqual(["trzecia", "trzecia", "trzecia", "druga", "druga", "druga"]);
+  });
+
+  test("gra pod nowym numerem nie wypycha od razu kopii sprzed dwóch gier", () => {
+    const { playDays, kept } = dailyCopies();
+    playDays("pierwsza", 2);
+    playDays("druga", 1);
+    playDays("druga pod nowym numerem", 1);
+    expect(kept()).toEqual(["druga pod nowym numerem", "druga", "pierwsza"]);
+  });
 });
+
+/** Kopie dzienne kilku gier na jednym urządzeniu. Grę rozpoznaje `startedAt`. */
+function dailyCopies() {
+  const device = fakeDevice();
+  const tab = device.openTab();
+  createController({ config, store: tab.store, host: tab.host });
+  const games: string[] = [];
+  let slot: string | null = null;
+  const copies = createCopies({ read: () => slot, write: (text) => void (slot = text) }, () => device.now);
+  return {
+    copies,
+    playDays(game: string, days: number) {
+      if (!games.includes(game)) games.push(game);
+      for (let day = 0; day < days; day++) {
+        device.now += DAY;
+        copies.addDaily(JSON.stringify({ ...device.save(), startedAt: games.indexOf(game) }));
+      }
+    },
+    kept: () => copies.list().filter((copy) => copy.reason === "daily").map((copy) => games[JSON.parse(copy.text).startedAt]),
+  };
+}
