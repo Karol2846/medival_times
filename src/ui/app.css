@@ -31,6 +31,21 @@
   gap: 10px;
 }
 
+/* Jeden przyklejony kontener, bo wysokość banera nad paskiem surowców zależy od tekstu. */
+.app-sticky { display: contents; }
+@media (max-width: 899.98px) {
+  .app-sticky {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    margin: 0 -10px;
+  }
+  .app-sticky > * { margin: 0; }
+  /* Marginesy przewijania w zamku liczą tylko pasek surowców, bez banera. */
+  html { scroll-padding-top: var(--problem-height, 0px); }
+}
+
 /* Laptop: zamek i kolejka obok siebie, przewija się tylko kolumna boczna. */
 @media (min-width: 900px) {
   .app {

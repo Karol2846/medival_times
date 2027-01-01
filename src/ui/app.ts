@@ -31,11 +31,16 @@ export function mountApp(root: HTMLElement, controller: GameController, saves: S
   const problem = section("p", "app-problem");
   problem.setAttribute("role", "alert");
   problem.hidden = true;
+  // Przewijanie do wybranego miejsca musi ominąć przyklejony baner, a jego wysokość zależy od tekstu i szerokości ekranu.
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--problem-height", `${problem.offsetHeight}px`);
+  }).observe(problem);
 
   const top = section("header", "app-top", resources.el);
   const main = section("main", "app-castle", castle.el);
   const side = section("aside", "app-side", forecast.el, panel.el, queue.el, save.el);
-  root.replaceChildren(section("div", "app", problem, top, main, side), toast.el, report.el);
+  const sticky = section("div", "app-sticky", problem, top);
+  root.replaceChildren(section("div", "app", sticky, main, side), toast.el, report.el);
 
   const components = [resources, forecast, castle, panel, queue, save, report];
   const update = (view: GameView) => {
