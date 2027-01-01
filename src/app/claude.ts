@@ -1,4 +1,4 @@
-import type { Remote } from "./sync";
+import { RETRY_DELAY, type Remote } from "./sync";
 import type { SaveFile } from "./types";
 
 // Tylko te kawałki API artifactów, z których gra korzysta.
@@ -46,10 +46,28 @@ export async function connectRemote(platform: Platform): Promise<Remote> {
     },
     write: (text) => doc.set({ text }),
     onChange(listener) {
-      doc.onSnapshot(
-        ({ metadata }) => !metadata.fromCache && !metadata.hasPendingWrites && listener(),
-        () => {},
-      );
+      // Po błędzie nasłuchiwanie jest martwe. Nowe zaczyna od bieżącego zapisu, więc samo nadrabia przerwę.
+      const listen = () => {
+        let failed = false;
+        let stop: (() => void) | undefined;
+        const fail = () => {
+          if (failed) return;
+          failed = true;
+          setTimeout(listen, RETRY_DELAY);
+          stop?.();
+        };
+        try {
+          stop = doc.onSnapshot(
+            ({ metadata }) => !failed && !metadata.fromCache && !metadata.hasPendingWrites && listener(),
+            fail,
+          );
+          // Błąd mógł przyjść, zanim było co wypisać.
+          if (failed) stop();
+        } catch {
+          fail();
+        }
+      };
+      listen();
     },
   };
 }
