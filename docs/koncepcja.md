@@ -63,3 +63,12 @@ Każdy ma unikalny zasób:
 ## Wygląd
 - Kolorowy, ciepły i bajkowy, widok lekko z góry, we własnym stylu.
 - Laptop, tablet i telefon, wspólny zapis gry.
+
+
+system grup przestępczych - którzy mogą ograbić handel.
+trzeba przypisać jakąś część żołnierzy do ochrony szlaków handlowych
+
+szlaki handlowe - konkretne ounkty na mapie w których mogę mieć bardziej wydajny handel - za opłaty
+
+system szczęścia/wiary - im szczęśliwsi, tym jest większa produktywność
+
