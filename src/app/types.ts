@@ -28,11 +28,12 @@ export interface GameView {
 
 /**
  * unavailable: przeglądarka nie pozwala zapisywać;
+ * notKept: gra z innego urządzenia ma zastąpić tę, ale tej nie da się odłożyć do kopii;
  * corrupted: zapis był uszkodzony, jego kopia została odłożona i ruszyła nowa gra;
  * newerVersion: zapis pochodzi z nowszej wersji gry, więc nie wolno go nadpisać;
  * clockBehind: zegar urządzenia jest cofnięty, więc gra stoi, aż nadrobi.
  */
-export type GameProblem = "unavailable" | "corrupted" | "newerVersion" | "clockBehind";
+export type GameProblem = "unavailable" | "notKept" | "corrupted" | "newerVersion" | "clockBehind";
 
 export type ActionFeedback =
   /** `added`: ile poziomów weszło do kolejki (przy `enqueue` może być mniej niż proszono). */
@@ -71,9 +72,10 @@ export interface TextSlot {
  * local: gra działa bez konta Claude i zapisuje się tylko na tym urządzeniu;
  * saving: zmiany są w drodze do sieci; saved: sieć ma wszystko;
  * offline: sieć nie odpowiada, próbujemy dalej;
- * unavailable: sieć nie odpowiada, a przeglądarka nie pozwala zapisywać na urządzeniu.
+ * notKept: jak w `GameProblem`, do sieci nic nie idzie;
+ * unavailable: przeglądarka nie pozwala zapisywać na urządzeniu, a do sieci zapis też nie trafia.
  */
-export type SyncStatus = "local" | "saving" | "saved" | "offline" | "unavailable";
+export type SyncStatus = "local" | "saving" | "saved" | "offline" | "notKept" | "unavailable";
 
 /**
  * daily: zdrowy zapis sprzed kolejnego dnia gry; replaced: ustąpił zapisowi z innego urządzenia;

@@ -22,6 +22,8 @@ export interface SaveStore {
   refresh?(done: () => void): void;
   /** Zapis się udał, ale postęp żyje tylko do zamknięcia strony. */
   isLosing?(): boolean;
+  /** Gra z innego urządzenia czeka, bo tej nie da się odłożyć do kopii. */
+  isNotKept?(): boolean;
 }
 
 export interface Save {

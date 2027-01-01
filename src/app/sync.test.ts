@@ -9,7 +9,7 @@ import { TIME_PUSH_INTERVAL } from "./reconcile";
 import { createSync, NETWORK_TIMEOUT, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
 import { fakeDevice } from "./testing";
 import type { TextSlot } from "./types";
-import { saveStatus } from "../ui/texts";
+import { PROBLEMS, saveStatus } from "../ui/texts";
 
 const config = testConfig();
 const flush = async () => {
@@ -40,7 +40,16 @@ function fakeWorld() {
       devices.push(device);
       const slots = new Map<string, string>();
       const slot = (key: string): TextSlot => ({ read: () => slots.get(key) ?? null, write: (text) => void slots.set(key, text) });
-      const copies = createCopies(slot("copies"), () => now);
+      /** Kopie mogą się nie zmieścić, choć zwykły zapis jeszcze wchodzi. */
+      const shelf = {
+        ...slot("copies"),
+        writeFails: false,
+        write(text: string) {
+          if (shelf.writeFails) throw new Error("QuotaExceededError");
+          slots.set("copies", text);
+        },
+      };
+      const copies = createCopies(shelf, () => now);
       /** `frozen`: urządzenie śpi, więc odliczanie kończy się dopiero po wybudzeniu. */
       const net = { online: true, writeFails: false, frozen: false };
       const check = () => {
@@ -62,6 +71,7 @@ function fakeWorld() {
         raw: device,
         net,
         remote,
+        shelf,
         copies,
         async open(connect: (() => Promise<Remote>) | null = async () => remote) {
           const tab = device.openTab();
@@ -197,6 +207,22 @@ describe("brak sieci", () => {
     await world.pass(3000);
     expect(game.view.problem).toBeNull();
     expect(queue((await world.device().open()).start().game)).toBe(2);
+  });
+
+  test.each(["odrzuca zapis", "blokuje cały magazyn"])("poza Claude panel zapisu mówi to samo co baner, gdy przeglądarka %s", async (how) => {
+    const device = fakeWorld().device();
+    const { game, sync, tab } = (await device.open(null)).start();
+    device.raw.writeFails = true;
+    device.raw.readFails = how === "blokuje cały magazyn";
+    game.enqueue("keep", "keep", 1);
+    expect(game.view.problem).toBe("unavailable");
+    expect(sync.status()).toBe("unavailable");
+    expect(saveStatus(sync.status(), game.view.problem)).toBe(PROBLEMS.unavailable);
+    device.raw.writeFails = device.raw.readFails = false;
+    game.enqueue("keep", "keep", 1);
+    tab.tick();
+    expect(game.view.problem).toBeNull();
+    expect(sync.status()).toBe("local");
   });
 
   test.each(["aż wróci sieć", "aż urządzenie znów przyjmie zapis"])(
@@ -970,6 +996,118 @@ describe("co mogło zgubić grę", () => {
 
   test("brak zapisu online na stronie w Claude to błąd połączenia, a nie gra lokalna", async () => {
     await expect(connectRemote({ use: async () => null })).rejects.toThrow();
+  });
+});
+
+describe("gra z innego urządzenia ma zastąpić lokalną, a kopia się nie mieści", () => {
+  /** Laptop bez sieci podjął 2 decyzje, a telefon w tej samej grze 4. Laptop wraca do sieci. */
+  async function conflict({ blocked = false } = {}) {
+    const world = fakeWorld();
+    const device = world.device();
+    let reads = 0;
+    const counted: Remote = { ...device.remote, read: () => ((reads += 1), device.remote.read()) };
+    const laptop = (await device.open(async () => counted)).start();
+    await world.pass(3000);
+    const phone = (await world.device().open()).start();
+    await world.pass(3000);
+    device.net.online = false;
+    for (let i = 0; i < 2; i++) laptop.game.enqueue("keep", "keep", 1);
+    for (let i = 0; i < 4; i++) phone.game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    phone.sleep();
+    device.shelf.writeFails = true;
+    device.raw.writeFails = blocked;
+    if (blocked) laptop.game.enqueue("keep", "keep", 1);
+    device.net.online = true;
+    laptop.sync.refresh();
+    await flush();
+    return { world, device, phone, ...laptop, inNetwork: world.text, reads: () => reads };
+  }
+  const decisions = (text: string | null) => JSON.parse(text!).decisions;
+
+  test("lokalna gra zostaje, nic nie idzie do sieci, a po zwolnieniu miejsca powstaje jedna kopia", async () => {
+    const { world, device, phone, game, sync, inNetwork, reads } = await conflict();
+    expect(device.raw.save().decisions).toBe(2);
+    expect(queue(game)).toBe(2);
+    const before = reads();
+    await world.pass(RETRY_DELAY * 4);
+    expect(reads() - before).toBeGreaterThanOrEqual(3);
+    expect(reads() - before).toBeLessThanOrEqual(8);
+    game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    expect(device.raw.save().decisions).toBe(3);
+    expect(world.text).toBe(inNetwork);
+    expect(device.copies.list()).toEqual([]);
+
+    device.shelf.writeFails = false;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(device.copies.list().map((copy) => [copy.reason, decisions(copy.text)])).toEqual([["replaced", 3]]);
+    expect(game.view.state.castles).toEqual(phone.game.view.state.castles);
+    expect(sync.status()).toBe("saved");
+    expect(game.view.problem).toBeNull();
+    await world.pass(RETRY_DELAY * 2);
+    expect(device.copies.list()).toHaveLength(1);
+  });
+
+  test("baner i panel zapisu mówią to samo, także gdy sieć znów zniknie", async () => {
+    const { world, device, game, sync } = await conflict();
+    const text =
+      "Na innym urządzeniu jest inna gra, a tej nie da się odłożyć do kopii. Pobierz kopię zapisu do pliku i zwolnij miejsce w przeglądarce.";
+    for (const online of [true, false]) {
+      device.net.online = online;
+      await world.pass(RETRY_DELAY + 3000);
+      expect(game.view.problem && PROBLEMS[game.view.problem]).toBe(text);
+      expect(saveStatus(sync.status(), game.view.problem)).toBe(text);
+    }
+  });
+
+  test("czekający na odpowiedź sieci dostają ją od razu", async () => {
+    const { sync } = await conflict();
+    const done = vi.fn();
+    sync.store.refresh!(done);
+    await flush();
+    expect(done).toHaveBeenCalledOnce();
+  });
+
+  test("gdy urządzenie odrzuca też zwykły zapis, ważniejsze jest ostrzeżenie o niezapisanym postępie", async () => {
+    const { world, device, game, sync, inNetwork } = await conflict({ blocked: true });
+    await world.pass(3000);
+    expect(queue(game)).toBe(3);
+    expect(world.text).toBe(inNetwork);
+    expect(game.view.problem).toBe("unavailable");
+    expect(sync.status()).toBe("unavailable");
+    device.raw.writeFails = false;
+    await world.pass(SAVE_INTERVAL + 3000);
+    expect(game.view.problem).toBe("notKept");
+    expect(sync.status()).toBe("notKept");
+  });
+
+  test("dalsza gra na tym urządzeniu nie nadpisuje sieci, dopóki kopii nie da się odłożyć", async () => {
+    const { world, device, game, inNetwork } = await conflict();
+    for (let i = 0; i < 4; i++) game.enqueue("keep", "keep", 1);
+    await world.pass(RETRY_DELAY + 3000);
+    expect(device.raw.save().decisions).toBe(6);
+    expect(world.text).toBe(inNetwork);
+    device.shelf.writeFails = false;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(decisions(world.text)).toBe(6);
+    expect(device.copies.list().map((copy) => decisions(copy.text))).toEqual([4]);
+  });
+
+  test("uszkodzony zapis nie zatrzymuje zdrowej gry, choć nic się nie mieści", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const first = (await device.open()).start();
+    first.game.enqueue("keep", "keep", 2);
+    await world.pass(3000);
+    first.sleep();
+    device.data.set("medival_times.save", "{zepsuty");
+    device.shelf.writeFails = device.raw.writeFails = true;
+    const { game, sync } = (await device.open()).start();
+    await world.pass(3000);
+    expect(queue(game)).toBe(2);
+    expect(sync.status()).toBe("saved");
+    expect(game.view.problem).toBeNull();
   });
 });
 

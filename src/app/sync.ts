@@ -14,7 +14,8 @@ export interface SyncDeps {
   local: SaveStore;
   /** Znacznik ostatniego zapisu z sieci, który gra na urządzeniu już uwzględnia (`Base`). */
   synced: TextSlot;
-  keepLost(text: string): void;
+  /** false: kopii nie udało się odłożyć. */
+  keepLost(text: string): boolean;
   now(): number;
   later(ms: number, run: () => void): void;
   /** null: gra działa tylko lokalnie. */
@@ -47,8 +48,10 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
   let memory: string | null = null;
   /** Znacznik dla `memory`. Na urządzeniu leży wtedy starszy zapis i musi zostać przy swoim znaczniku. */
   let memoryBase: Base | null = null;
-  /** Urządzenie odrzuciło ostatni zapis, więc bez sieci postęp żyje tylko do zamknięcia strony. */
+  /** Magazyn urządzenia nie działa, więc bez sieci postęp żyje tylko do zamknięcia strony. */
   let blocked = false;
+  /** Gra z sieci ma zastąpić lokalną, której nie da się odłożyć. Do skutku obie strony zostają nietknięte. */
+  let notKept = false;
   let backedUp: string | null = null;
   /** Zapis, o którym wiemy, że jest w sieci. */
   let confirmed: { mark: Mark; time: number } | null = null;
@@ -57,7 +60,15 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     const found = text === null ? null : decodeSave(text);
     return found?.kind === "ok" ? { mark: markOf(found.save), time: found.save.session.state.time } : null;
   };
-  const readLocal = (): string | null => memory ?? local.read();
+  function readLocal(): string | null {
+    if (memory !== null) return memory;
+    try {
+      return local.read();
+    } catch (error) {
+      blocked = true;
+      throw error;
+    }
+  }
   function writeLocal(text: string): void {
     try {
       local.write(text);
@@ -102,15 +113,17 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     }
   }
 
-  function keep(lost: string): void {
+  /** false: zdrowa gra nie trafiła do kopii. */
+  function keep(lost: string): boolean {
     if (decodeSave(lost).kind === "ok") return keepLost(lost);
-    if (lost === backedUp) return;
+    if (lost === backedUp) return true;
     try {
       local.backup(lost);
       backedUp = lost;
     } catch {
       // Uszkodzonego zapisu i tak nie da się przywrócić, więc nie zatrzymuje zdrowej gry.
     }
+    return true;
   }
 
   const limited = <T>(answer: Promise<T>): Promise<T> =>
@@ -129,8 +142,16 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
       return;
     }
     // Od odczytu lokalnego do zapisania znacznika nie ma przerwy, więc żadna akcja gracza nie wpadnie pomiędzy.
-    const merge = reconcile(localText(), remoteText, readBase());
-    if (merge.lost !== null) keep(merge.lost);
+    const before = localText();
+    const merge = reconcile(before, remoteText, readBase());
+    const kept = merge.lost === null || keep(merge.lost);
+    // Gdy gracz w tym czasie gra dalej, przegrać może już gra z sieci. Ona też czeka wtedy na swoją kopię.
+    notKept = !kept && (notKept || merge.lost === before);
+    if (notKept) {
+      for (const done of [...waiting]) answer(done);
+      retry();
+      return;
+    }
     if (merge.local !== null) writeLocal(merge.local);
     // Znacznik jeszcze przed wysłaniem: ponowna próba nie rozstrzyga od nowa i nie odkłada drugiej kopii.
     const theirs = describe(remoteText);
@@ -226,7 +247,10 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     later(START_TIMEOUT, () => localText() !== null && resolve());
   });
 
-  const currentStatus = (): SyncStatus => (blocked && status === "offline" ? "unavailable" : status);
+  function currentStatus(): SyncStatus {
+    if (blocked && (notKept || status === "offline" || status === "local")) return "unavailable";
+    return notKept ? "notKept" : status;
+  }
 
   const store: SaveStore = {
     read: () => (remote ? localText() : readLocal()),
@@ -240,6 +264,7 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
       local.onChange(listener);
     },
     isLosing: () => currentStatus() === "unavailable",
+    isNotKept: () => currentStatus() === "notKept",
     ...(connect && {
       refresh(done: () => void) {
         waiting.add(done);
