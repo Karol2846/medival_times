@@ -999,6 +999,90 @@ describe("co mogło zgubić grę", () => {
   });
 });
 
+describe("przeglądarka odrzuca zapis, a strona startuje bez sieci", () => {
+  /** Na laptopie leży gra z 1 decyzją. Bez połączenia gracz dokłada 3, a w sieci jest gra z telefonu. */
+  async function playedUnsaved({ onPhone }: { onPhone: number }) {
+    const world = fakeWorld();
+    const device = world.device();
+    const connect = async () => {
+      if (!device.net.online) throw new Error("unavailable");
+      return device.remote;
+    };
+    const first = (await device.open(connect)).start();
+    first.game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    first.sleep();
+    device.net.online = false;
+    const phone = (await world.device().open()).start();
+    for (let i = 1; i < onPhone; i++) phone.game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    device.raw.writeFails = true;
+    const laptop = (await device.open(connect)).start();
+    for (let i = 0; i < 3; i++) laptop.game.enqueue("keep", "keep", 1);
+    expect(laptop.game.view.problem).toBe("unavailable");
+    expect(laptop.sync.status()).toBe("unavailable");
+    return { world, device, phone, ...laptop };
+  }
+  const decisions = (text: string | null) => JSON.parse(text!).decisions;
+  const kept = (device: { copies: ReturnType<typeof createCopies> }) => device.copies.list().map((copy) => decisions(copy.text));
+
+  test("po powrocie sieci wygrywa gra z większą liczbą decyzji, a po odblokowaniu trafia na urządzenie", async () => {
+    const { world, device, phone, game, sync } = await playedUnsaved({ onPhone: 2 });
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(decisions(world.text)).toBe(4);
+    expect(queue(game)).toBe(4);
+    expect(queue(phone.game)).toBe(4);
+    expect(kept(device)).toEqual([2]);
+    await world.pass(SAVE_INTERVAL);
+    expect(game.view.problem).toBeNull();
+    expect(sync.status()).toBe("saved");
+    device.raw.writeFails = false;
+    await world.pass(SAVE_INTERVAL + 3000);
+    expect(device.raw.save().decisions).toBe(4);
+    expect(kept(device)).toEqual([2]);
+  });
+
+  test("gdy w sieci nic się nie zmieniło, decyzje tam trafiają, a ostrzeżenie znika przy najbliższym zapisie", async () => {
+    const { world, device, game } = await playedUnsaved({ onPhone: 1 });
+    await world.pass(SAVE_INTERVAL);
+    expect(game.view.problem).toBe("unavailable");
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(decisions(world.text)).toBe(4);
+    await world.pass(SAVE_INTERVAL);
+    expect(game.view.problem).toBeNull();
+    expect(kept(device)).toEqual([]);
+  });
+
+  test("ustępuje większej liczbie decyzji dopiero, gdy trafi do kopii", async () => {
+    const { world, device, game } = await playedUnsaved({ onPhone: 6 });
+    device.shelf.writeFails = true;
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(queue(game)).toBe(4);
+    expect(decisions(world.text)).toBe(6);
+    expect(game.view.problem).toBe("unavailable");
+    device.shelf.writeFails = false;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(queue(game)).toBe(6);
+    expect(kept(device)).toEqual([4]);
+  });
+
+  test("nowsza gra z drugiej karty, zapisana już na urządzeniu, nie przegrywa z niezapisaną", async () => {
+    const { world, device, game } = await playedUnsaved({ onPhone: 1 });
+    device.raw.writeFails = false;
+    const other = (await device.open(() => Promise.reject(new Error("unavailable")))).start();
+    for (let i = 0; i < 2; i++) other.game.enqueue("keep", "keep", 1);
+    expect(queue(game)).toBe(3);
+    device.raw.writeFails = true;
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    expect(decisions(world.text)).toBe(3);
+    expect(queue(game)).toBe(3);
+  });
+});
+
 describe("gra z innego urządzenia ma zastąpić lokalną, a kopia się nie mieści", () => {
   /** Laptop bez sieci podjął 2 decyzje, a telefon w tej samej grze 4. Laptop wraca do sieci. */
   async function conflict({ blocked = false } = {}) {
