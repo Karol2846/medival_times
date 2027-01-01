@@ -3,7 +3,7 @@ import { testConfig } from "../game/testing";
 import { DAY, HOUR, MINUTE } from "../game/units";
 import { startBrowserGame } from "./browser";
 import { connectRemote } from "./claude";
-import { createController, TICK_INTERVAL } from "./controller";
+import { createController, SAVE_INTERVAL, TICK_INTERVAL } from "./controller";
 import { createCopies, keepDailyCopies, restoreCopy } from "./copies";
 import { TIME_PUSH_INTERVAL } from "./reconcile";
 import { createSync, NETWORK_TIMEOUT, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
@@ -18,7 +18,7 @@ const flush = async () => {
 /** Wspólna sieć i zegar dla kilku urządzeń. */
 function fakeWorld() {
   let now = 1_800_000_000_000;
-  const timers: { at: number; run: () => void }[] = [];
+  const timers: { at: number; run: () => void; net: { frozen: boolean } }[] = [];
   const watchers = new Set<() => void>();
   const ticks = new Set<() => void>();
   const world = {
@@ -30,7 +30,7 @@ function fakeWorld() {
         now += TICK_INTERVAL;
         for (const device of devices) device.now = now;
         for (const tick of ticks) tick();
-        for (const timer of timers.splice(0)) timer.at <= now ? timer.run() : timers.push(timer);
+        for (const timer of timers.splice(0)) timer.at <= now && !timer.net.frozen ? timer.run() : timers.push(timer);
         await flush();
       }
     },
@@ -40,7 +40,8 @@ function fakeWorld() {
       const slots = new Map<string, string>();
       const slot = (key: string): TextSlot => ({ read: () => slots.get(key) ?? null, write: (text) => void slots.set(key, text) });
       const copies = createCopies(slot("copies"), () => now);
-      const net = { online: true, writeFails: false };
+      /** `frozen`: urządzenie śpi, więc odliczanie kończy się dopiero po wybudzeniu. */
+      const net = { online: true, writeFails: false, frozen: false };
       const check = () => {
         if (!world.online || !net.online) throw new Error("unavailable");
       };
@@ -68,7 +69,7 @@ function fakeWorld() {
             synced: slot("synced"),
             now: () => now,
             keepLost: (text) => copies.add(text, "replaced"),
-            later: (ms, run) => void timers.push({ at: now + ms, run }),
+            later: (ms, run) => void timers.push({ at: now + ms, run, net }),
             connect,
           });
           let started = false;
@@ -195,6 +196,317 @@ describe("brak sieci", () => {
     await world.pass(3000);
     expect(game.view.problem).toBeNull();
     expect(queue((await world.device().open()).start().game)).toBe(2);
+  });
+});
+
+describe("powrót po nieobecności", () => {
+  /** Laptop odchodzi od sieci jednym z dwóch sposobów i tak samo wraca. */
+  async function leaving(way: string) {
+    const world = fakeWorld();
+    const device = world.device();
+    const laptop = (await device.open()).start();
+    await world.pass(3000);
+    return {
+      world,
+      device,
+      laptop,
+      leave() {
+        if (way === "ukryta karta") laptop.tab.setVisible(false);
+        else {
+          laptop.sleep();
+          device.net.frozen = true;
+        }
+        device.net.online = false;
+      },
+      /** `online: false`: urządzenie wraca bez sieci. */
+      comeBack({ online = true } = {}) {
+        device.net.online = online;
+        if (way === "ukryta karta") {
+          laptop.sync.refresh(); // Tak samo robi `startBrowserGame`.
+          laptop.tab.setVisible(true);
+        } else {
+          device.net.frozen = false;
+          laptop.wake();
+          laptop.tab.tick();
+        }
+      },
+    };
+  }
+  const WAYS = ["ukryta karta", "uśpione urządzenie"];
+
+  test.each(WAYS)("czas przy grze na innym urządzeniu to nie nieobecność: %s", async (way) => {
+    const { world, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    const phone = (await world.device().open()).start();
+    await world.pass(HOUR);
+    comeBack();
+    await world.pass(START_TIMEOUT + 2000);
+    expect(laptop.game.view.report).toBeNull();
+    expect(laptop.game.view.state).toEqual(phone.game.view.state);
+  });
+
+  test.each(WAYS.flatMap((way) => [[way, "z decyzją"], [way, "bez decyzji"]]))("nieobecność liczy się od ostatniej chwili przy grze na innym urządzeniu: %s, %s", async (way, decision) => {
+    const { world, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    const phone = (await world.device().open()).start();
+    await world.pass(HOUR);
+    if (decision === "z decyzją") phone.game.enqueue("keep", "keep", 2);
+    await world.pass(3000);
+    phone.sleep();
+    await world.pass(2 * HOUR);
+    comeBack();
+    await flush();
+    const { elapsed } = laptop.game.view.report!;
+    expect(elapsed).toBeGreaterThanOrEqual(2 * HOUR);
+    // Sam upływ czasu trafia do sieci co `TIME_PUSH_INTERVAL`.
+    expect(elapsed).toBeLessThanOrEqual(2 * HOUR + (decision === "z decyzją" ? 3000 : TIME_PUSH_INTERVAL + SAVE_INTERVAL));
+  });
+
+  test.each(WAYS)("zamek widać od razu, a raport, gdy tylko sieć odpowie, że nic się nie zmieniło: %s", async (way) => {
+    const { world, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    const before = laptop.game.view.state;
+    await world.pass(HOUR);
+    comeBack();
+    expect(laptop.game.view.state.time).toBe(before.time + HOUR);
+    expect(laptop.game.view.report).toBeNull();
+    await flush();
+    expect(laptop.game.view.report!.elapsed).toBe(HOUR);
+  });
+
+  test.each(WAYS)("bez sieci raport czeka 5 sekund i nie ginie: %s", async (way) => {
+    const { world, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    const before = laptop.game.view.state;
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    await world.pass(START_TIMEOUT - 1000);
+    expect(laptop.game.view.state.time).toBe(before.time + HOUR + START_TIMEOUT - 1000);
+    expect(laptop.game.view.report).toBeNull();
+    await world.pass(1000);
+    expect(laptop.game.view.report!.elapsed).toBe(HOUR + START_TIMEOUT);
+  });
+
+  test.each(WAYS)("sieć, która wraca chwilę po wybudzeniu, zdąży przed raportem: %s", async (way) => {
+    const { world, device, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    (await world.device().open()).start();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    await world.pass(2000);
+    device.net.online = true;
+    await world.pass(START_TIMEOUT);
+    expect(laptop.game.view.report).toBeNull();
+  });
+
+  test.each(WAYS)("zamknięcie strony w trakcie czekania nie gubi raportu: %s", async (way) => {
+    const { world, device, laptop, leave, comeBack } = await leaving(way);
+    laptop.game.enqueue("keep", "keep", 2);
+    leave();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    await world.pass(2000);
+    expect(laptop.game.view.report).toBeNull();
+    laptop.tab.close();
+    laptop.sleep();
+    const again = (await device.open()).start();
+    expect(again.game.view.report!.elapsed).toBe(HOUR + 2000);
+  });
+
+  test.each(WAYS)("akcja w trakcie czekania zostaje i nie wchodzi do raportu: %s", async (way) => {
+    const { world, device, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    await world.pass(2000);
+    expect(laptop.game.view.report).toBeNull();
+    expect(laptop.game.enqueue("keep", "keep", 2).ok).toBe(true);
+    await world.pass(START_TIMEOUT);
+    const { report } = laptop.game.view;
+    expect(report!.elapsed).toBe(HOUR + 2000);
+    expect(report!.spent.wood).toBe(0);
+    device.net.online = true;
+    await world.pass(RETRY_DELAY + 3000);
+    const other = (await world.device().open()).start();
+    expect(queue(other.game)).toBe(2);
+    expect(other.game.view.report!.elapsed).toBeGreaterThanOrEqual(HOUR + 2000);
+  });
+
+  test("ukrycie karty w trakcie czekania przenosi raport na następny powrót", async () => {
+    const { world, laptop, leave, comeBack } = await leaving("ukryta karta");
+    leave();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    await world.pass(2000);
+    leave();
+    await world.pass(MINUTE);
+    expect(laptop.game.view.report).toBeNull();
+    comeBack();
+    await flush();
+    expect(laptop.game.view.report!.elapsed).toBe(HOUR + MINUTE + 2000);
+  });
+
+  test.each(WAYS)("drugie odejście w trakcie czekania zaczyna czekanie od nowa: %s", async (way) => {
+    const { world, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    leave();
+    const phone = (await world.device().open()).start();
+    phone.game.dismissReport();
+    await world.pass(HOUR);
+    comeBack();
+    await world.pass(START_TIMEOUT + 2000);
+    expect(laptop.game.view.report).toBeNull();
+    expect(laptop.game.view.state).toEqual(phone.game.view.state);
+  });
+
+  test("odliczanie sprzed ponownego uśpienia nie pokazuje raportu przed odpowiedzią sieci", async () => {
+    const { world, device, laptop, leave, comeBack } = await leaving("uśpione urządzenie");
+    leave();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    leave();
+    const phone = (await world.device().open()).start();
+    phone.game.dismissReport();
+    await world.pass(HOUR);
+    device.net.frozen = false;
+    await world.pass(1000); // Odliczanie kończy się, zanim gra zdąży tyknąć.
+    expect(laptop.game.view.report).toBeNull();
+    comeBack();
+    await world.pass(START_TIMEOUT + 2000);
+    expect(laptop.game.view.report).toBeNull();
+  });
+
+  test("zamknięcie wcześniejszego raportu w trakcie czekania nie gubi następnego", async () => {
+    const { world, laptop, leave, comeBack } = await leaving("ukryta karta");
+    leave();
+    await world.pass(HOUR);
+    comeBack();
+    await flush();
+    leave();
+    await world.pass(2 * HOUR);
+    comeBack({ online: false });
+    expect(laptop.game.view.report!.elapsed).toBe(HOUR);
+    laptop.game.dismissReport();
+    expect(laptop.game.view.report).toBeNull();
+    await world.pass(START_TIMEOUT);
+    expect(laptop.game.view.report!.elapsed).toBe(2 * HOUR + START_TIMEOUT);
+  });
+
+  /** Laptop wraca z niezamkniętym raportem z pierwszej godziny i znów odchodzi, a telefon właśnie otworzył tę samą grę. */
+  async function leavingWithReport(way: string) {
+    const all = await leaving(way);
+    all.leave();
+    await all.world.pass(HOUR);
+    all.comeBack();
+    await all.world.pass(2000);
+    expect(all.laptop.game.view.report).not.toBeNull();
+    all.leave();
+    const other = all.world.device();
+    return { ...all, other, phone: (await other.open()).start() };
+  }
+
+  test.each(WAYS.flatMap((way) => [[way, "z decyzją"], [way, "bez decyzji"]]))("zamknięcie starego raportu w trakcie czekania nie robi nieobecności z gry na innym urządzeniu: %s, %s", async (way, decision) => {
+    const { world, device, laptop, phone, comeBack } = await leavingWithReport(way);
+    await world.pass(HOUR / 2);
+    if (decision === "z decyzją") phone.game.enqueue("keep", "keep", 2);
+    await world.pass(HOUR / 2);
+    comeBack({ online: false });
+    laptop.game.dismissReport();
+    expect(laptop.game.view.report).toBeNull();
+    await world.pass(2000);
+    expect(laptop.game.view.report).toBeNull();
+    device.net.online = true;
+    await world.pass(START_TIMEOUT);
+    expect(laptop.game.view.report).toBeNull();
+    expect(phone.game.view.report).toBeNull();
+    expect(laptop.game.view.state).toEqual(phone.game.view.state);
+  });
+
+  test.each(WAYS)("raport zamknięty w trakcie czekania nie wraca po drugim odejściu: %s", async (way) => {
+    const { world, laptop, phone, leave, comeBack } = await leavingWithReport(way);
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    laptop.game.dismissReport();
+    leave();
+    await world.pass(HOUR);
+    comeBack();
+    expect(laptop.game.view.report).toBeNull();
+    await world.pass(START_TIMEOUT);
+    expect(laptop.game.view.report).toBeNull();
+    expect(phone.game.view.report).toBeNull();
+  });
+
+  test.each(WAYS)("akcja po zamknięciu raportu w trakcie czekania nie przywraca zamkniętego okresu: %s", async (way) => {
+    const { world, laptop, phone, comeBack } = await leavingWithReport(way);
+    phone.sleep();
+    await world.pass(2 * HOUR);
+    comeBack({ online: false });
+    laptop.game.dismissReport();
+    expect(laptop.game.enqueue("keep", "keep", 2).ok).toBe(true);
+    const { elapsed } = laptop.game.view.report!;
+    expect(elapsed).toBeGreaterThanOrEqual(2 * HOUR);
+    expect(elapsed).toBeLessThan(2 * HOUR + MINUTE);
+  });
+
+  test.each(WAYS.flatMap((way) => [[way, "z akcją przed odpowiedzią sieci"], [way, "bez akcji"]]))("zamknięcie starego raportu w trakcie czekania nie gubi nowego z innego urządzenia: %s, %s", async (way, action) => {
+    const { world, device, laptop, other, phone, comeBack } = await leavingWithReport(way);
+    phone.sleep();
+    await world.pass(HOUR);
+    other.net.online = false;
+    phone.wake();
+    phone.tab.tick();
+    if (action !== "bez akcji") phone.game.enqueue("keep", "keep", 2);
+    await world.pass(START_TIMEOUT);
+    other.net.online = true;
+    await world.pass(HOUR);
+    expect(phone.game.view.report!.elapsed).toBeGreaterThanOrEqual(2 * HOUR);
+    comeBack({ online: false });
+    laptop.game.dismissReport();
+    await world.pass(2000);
+    device.net.online = true;
+    await world.pass(START_TIMEOUT);
+    expect(laptop.game.view.report!.elapsed).toBeGreaterThanOrEqual(2 * HOUR);
+    expect(phone.game.view.report).not.toBeNull();
+  });
+
+  test("ponowne uśpienie w trakcie czekania nie zatrzymuje gry na podglądzie", async () => {
+    const { world, device, laptop, leave, comeBack } = await leaving("uśpione urządzenie");
+    leave();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    leave();
+    await world.pass(HOUR);
+    device.net.frozen = false;
+    await world.pass(1000); // Odliczanie kończy się, zanim gra zdąży tyknąć.
+    comeBack();
+    await world.pass(START_TIMEOUT + 1000);
+    expect(laptop.game.view.report!.elapsed).toBeGreaterThan(2 * HOUR);
+  });
+
+  test.each(WAYS)("zamknięcie strony w trakcie czekania nie robi nieobecności z gry na innym urządzeniu: %s", async (way) => {
+    const { world, device, laptop, leave, comeBack } = await leaving(way);
+    leave();
+    (await world.device().open()).start();
+    await world.pass(HOUR);
+    comeBack({ online: false });
+    await world.pass(2000);
+    laptop.tab.close();
+    laptop.sleep();
+    device.net.online = true;
+    const again = (await device.open()).start();
+    await world.pass(2000);
+    expect(again.game.view.report).toBeNull();
+  });
+
+  test("gra tylko lokalna pokazuje raport od razu", async () => {
+    const world = fakeWorld();
+    const { game, tab } = (await world.device().open(null)).start();
+    tab.setVisible(false);
+    await world.pass(HOUR);
+    tab.setVisible(true);
+    expect(game.view.report!.elapsed).toBe(HOUR);
   });
 });
 
@@ -580,6 +892,55 @@ describe("kopie", () => {
     await world.pass(3000);
     expect(queue(phone.game)).toBe(1);
     expect(phone.game.view.state).toEqual(laptop.game.view.state);
+  });
+
+  test("zamknięcie starego raportu nie zamyka niewidzianego raportu z kopii przywróconej na innym urządzeniu", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const laptop = (await device.open()).start();
+    laptop.game.enqueue("keep", "keep", 1);
+    await world.pass(3000);
+    const copy = world.text!;
+    await world.pass(2 * HOUR);
+    laptop.tab.setVisible(false);
+    await world.pass(HOUR);
+    laptop.tab.setVisible(true);
+    await world.pass(2000);
+    expect(laptop.game.view.report!.elapsed).toBeLessThan(HOUR + MINUTE);
+    laptop.tab.setVisible(false);
+    device.net.online = false;
+    const phone = (await world.device().open()).start();
+    await world.pass(HOUR);
+    expect(phone.game.restore(copy)).toBe(true);
+    expect(phone.game.view.report!.elapsed).toBeGreaterThanOrEqual(4 * HOUR);
+    await world.pass(3000);
+    laptop.tab.setVisible(true);
+    laptop.game.dismissReport();
+    expect(laptop.game.view.report).toBeNull();
+    device.net.online = true;
+    await world.pass(START_TIMEOUT);
+    expect(laptop.game.view.report?.elapsed).toBeGreaterThanOrEqual(4 * HOUR);
+    expect(phone.game.view.report?.elapsed).toBeGreaterThanOrEqual(4 * HOUR);
+  });
+
+  test("zamknięcie starego raportu, które czeka na sieć, nie zamyka raportu z przywróconej tu kopii", async () => {
+    const world = fakeWorld();
+    const device = world.device();
+    const { game, tab } = (await device.open()).start();
+    await world.pass(3000);
+    tab.setVisible(false);
+    await world.pass(HOUR);
+    tab.setVisible(true);
+    await world.pass(2000);
+    const copy = world.text!;
+    expect(JSON.parse(copy).report.elapsed).toBeGreaterThanOrEqual(HOUR);
+    tab.setVisible(false);
+    device.net.online = false;
+    await world.pass(HOUR);
+    tab.setVisible(true);
+    game.dismissReport();
+    expect(game.restore(copy)).toBe(true);
+    expect(game.view.report!.elapsed).toBeGreaterThanOrEqual(2 * HOUR);
   });
 
   test("dzienna kopia powstaje raz na dobę, a uszkodzonych nie ma na liście", async () => {

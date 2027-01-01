@@ -21,7 +21,7 @@ export interface SyncDeps {
   connect: (() => Promise<Remote>) | null;
 }
 
-/** Tyle czekamy na sieć, gdy na urządzeniu jest już gra, w którą da się grać. */
+/** Tyle czekamy na sieć przy starcie i po powrocie, gdy na urządzeniu jest już gra, w którą da się grać. */
 export const START_TIMEOUT = 5000;
 /** Seria szybkich akcji idzie do sieci jednym zapisem. */
 export const PUSH_DELAY = 800;
@@ -35,6 +35,8 @@ export const NETWORK_TIMEOUT = 10_000;
  */
 export function createSync({ local, synced, keepLost, later, now, connect }: SyncDeps) {
   const listeners = new Set<() => void>();
+  /** Czekają na najbliższą odpowiedź sieci. */
+  const waiting = new Set<() => void>();
   let remote: Remote | null = null;
   let status: SyncStatus = connect ? "saving" : "local";
   let busy = false;
@@ -139,6 +141,7 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
       });
     }
     if (merge.local !== null) for (const listener of [...listeners]) listener();
+    for (const done of [...waiting]) answer(done);
     if (merge.remote !== null) {
       await limited(from.write(merge.remote));
       const sent = describe(merge.remote);
@@ -169,9 +172,15 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
     } catch {
       status = "offline";
       retry();
+      // Tuż po wybudzeniu sieć często dopiero wstaje, a gracz czeka na raport.
+      if (waiting.size > 0) later(1000, () => waiting.size > 0 && void sync());
     } finally {
       busy = false;
     }
+  }
+
+  function answer(done: () => void): void {
+    if (waiting.delete(done)) done();
   }
 
   function retry(): void {
@@ -224,6 +233,13 @@ export function createSync({ local, synced, keepLost, later, now, connect }: Syn
       listeners.add(listener);
       local.onChange(listener);
     },
+    ...(connect && {
+      refresh(done: () => void) {
+        waiting.add(done);
+        later(START_TIMEOUT, () => answer(done));
+        void sync();
+      },
+    }),
   };
   return { store, ready, status: () => status, refresh: () => void sync() };
 }
