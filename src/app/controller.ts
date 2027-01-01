@@ -190,7 +190,7 @@ export function createController({ config, store, host }: ControllerDeps): GameC
 
   function problem(): GameProblem | null {
     if (newerVersion) return "newerVersion";
-    if (unavailable) return "unavailable";
+    if (unavailable || store.isLosing?.()) return "unavailable";
     // Drobne korekty zegara zdarzają się same i nikt ich nie zauważy.
     if (session.wallTime - host.now() > MINUTE) return "clockBehind";
     return startedOver ? "corrupted" : null;
