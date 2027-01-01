@@ -52,7 +52,7 @@
     row-gap: 0;
     grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 380px;
     height: 100dvh;
-    --castle-max-height: calc(100dvh - 90px);
+    --castle-max-height: calc(100dvh - 90px - var(--problem-height, 0px));
     padding-bottom: 10px;
   }
   .app-problem { grid-area: 1 / 1 / 2 / -1; }
