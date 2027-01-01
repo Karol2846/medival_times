@@ -78,6 +78,7 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
   - gdy gra stoi z tego powodu, mówi o tym graczowi.
 - ✅ Raport pojawia się po nieobecności trwającej co najmniej 5 minut. Niezamknięty raport czeka i obejmuje też kolejne nieobecności.
   - Powód: krótkie przełączenie karty nie powinno przerywać gry, a nic z dłuższej przerwy nie może umknąć.
+  - ✅ Po powrocie do otwartej karty raport czeka na zapis online, ale najwyżej 5 sekund. Zamek widać od razu. Powód: gracz mógł w tym czasie grać na innym urządzeniu, a wtedy nieobecności nie było.
 - ✅ Gdy gra jest otwarta w dwóch miejscach, obowiązuje ostatnia akcja gracza, a druga karta przejmuje jej stan.
 - ❓ Czy głód i brak złota mają ruszać armię pod nieobecność? Kłóci się to z zasadą, że armia wtedy nie umiera. Do ustalenia razem z armią.
 
@@ -85,12 +86,16 @@ Zmieniając zasadę, popraw ją w miejscu i dopisz powód. Liczby działają w `
 - ✅ Gra ma jeden zapis online, wspólny dla urządzeń gracza. Poza stroną w Claude zapisuje się tylko na urządzeniu.
 - ✅ Gdy dwa urządzenia grały osobno bez sieci, wygrywa to, na którym gracz podjął więcej decyzji, a przy remisie zapis online. Druga gra trafia do kopii, jeśli była w niej choć jedna decyzja.
   - ✅ Decyzja to jedna akcja gracza, także „+5” naraz. Powrót do gry i zamknięcie raportu się nie liczą. Powód: urządzenie, na którym gracz nic nie zrobił, nie może wygrać.
+  - ✅ Do kopii trafia też przegrana gra, gdy spóźniony zapis innego urządzenia nadpisał zapis online i przez to przepadłaby decyzja gracza. Powód: opóźnienie jednego urządzenia nie powinno kasować decyzji z drugiego.
+  - ✅ Gdy przegrywa gra z urządzenia i powinna trafić do kopii, ustępuje dopiero wtedy, gdy uda się ją odłożyć. Do tego czasu urządzenie gra dalej u siebie, nic nie wysyła, ponawia próbę i mówi o tym graczowi. Powód: dwie różne gry przez chwilę są lepsze niż utrata jednej.
+  - ✅ Gdy przegrywa gra z sieci, a jej kopii nie da się zapisać, ta gra przepada. Powód: to zbieg dwóch rzadkich awarii, świadomie zostawiony.
 - ✅ Nowe urządzenie bez połączenia czeka na zapis online. Powód: inaczej powstałaby druga gra obok istniejącej.
   - ✅ Na stronie w Claude brak dostępu do zapisu online też jest brakiem połączenia. Powód: strona nie odróżnia jednego od drugiego.
 - ✅ Uszkodzony zapis ustępuje zdrowemu zapisowi online. Gdy takiego nie ma, zostaje odłożony i rusza nowa gra. Zapisu z nowszej wersji gry starsza wersja nie nadpisuje.
-- ✅ Gra odkłada na urządzeniu jedną zdrową kopię na dobę i trzyma trzy ostatnie. Gracz może przywrócić kopię albo wczytać ją z pliku. Powód: uszkodzonego zapisu nie da się przywrócić, potrzebna jest zdrowa kopia sprzed awarii.
+- ✅ Gra odkłada na urządzeniu jedną zdrową kopię na dobę i trzyma trzy ostatnie obecnej gry oraz trzy ostatnie jednej poprzedniej, bez limitu czasu. Gracz może przywrócić kopię albo wczytać ją z pliku. Powód: uszkodzonego zapisu nie da się przywrócić, potrzebna jest zdrowa kopia sprzed awarii, a nowa gra po awarii nie może jej wypchnąć.
   - ✅ Osobno trzyma po trzy ostatnie gry, które ustąpiły innemu urządzeniu, i trzy sprzed przywrócenia kopii. Powód: seria przywróceń nie wypycha kopii z poprzednich dni.
 - ✅ Przywrócona kopia obowiązuje na wszystkich urządzeniach i dolicza czas od chwili jej zapisania.
+  - ✅ Gdy obecnej gry nie da się najpierw odłożyć do kopii, przywracanie jest przerwane i nic się nie zmienia. Gra bez żadnej decyzji go nie zatrzymuje. Powód: przywrócenie nie może skasować gry, w którą gracz właśnie gra.
 
 ## Cała gra
 Zasady dla mechanik, których jeszcze nie ma. Szerszy opis: [koncepcja.md](koncepcja.md).
