@@ -49,6 +49,10 @@ export const SYNC_STATUS: Record<SyncStatus, string> = {
   unavailable: PROBLEMS.unavailable,
 };
 
+/** Przy zapisie z nowszej wersji gra niczego nie zapisuje, cokolwiek mówi sieć. */
+export const saveStatus = (status: SyncStatus, problem: GameProblem | null): string =>
+  problem === "newerVersion" ? "Zapis wstrzymany. Odśwież stronę" : SYNC_STATUS[status];
+
 export const COPY_REASONS: Record<CopyReason, string> = {
   daily: "Kopia dzienna",
   replaced: "Gra zastąpiona zapisem z innego urządzenia",

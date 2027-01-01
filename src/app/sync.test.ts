@@ -9,6 +9,7 @@ import { TIME_PUSH_INTERVAL } from "./reconcile";
 import { createSync, NETWORK_TIMEOUT, PUSH_DELAY, RETRY_DELAY, START_TIMEOUT, type Remote } from "./sync";
 import { fakeDevice } from "./testing";
 import type { TextSlot } from "./types";
+import { saveStatus } from "../ui/texts";
 
 const config = testConfig();
 const flush = async () => {
@@ -840,6 +841,23 @@ describe("co mogło zgubić grę", () => {
     expect(sync.status()).toBe("saved");
     expect(queue((await world.device().open()).start().game)).toBe(2);
   });
+
+  test.each(["w sieci", "na urządzeniu", "na urządzeniu, poza Claude"])(
+    "gdy zapis pochodzi z nowszej wersji gry, status nie udaje, że gra się zapisuje: %s",
+    async (where) => {
+      const world = fakeWorld();
+      const device = world.device();
+      const { game, sync } = (await device.open(where === "na urządzeniu, poza Claude" ? null : undefined)).start();
+      await world.pass(3000);
+      const newer = '{"format":2}';
+      if (where === "w sieci") world.text = newer;
+      else device.data.set("medival_times.save", newer);
+      game.enqueue("keep", "keep", 1);
+      await world.pass(3000);
+      expect(device.data.get("medival_times.save")).toBe(newer);
+      expect(saveStatus(sync.status(), game.view.problem)).toBe("Zapis wstrzymany. Odśwież stronę");
+    },
+  );
 
   test("komunikat o nowej grze znika, gdy z sieci wraca prawdziwa", async () => {
     const world = fakeWorld();
